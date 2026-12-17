@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Darzi Khata — KapraSilai</title>
+<meta name="theme-color" content="#065f46">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+/* ================================================================
+   Darzi Khata — darzi ki digital order book (KapraSilai)
+   Backend: Supabase (config.js). Config khaali ho to Demo mode.
+   ================================================================ */
+const CFG = window.KS_CONFIG || {};
+const LIVE = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase);
+const sb = LIVE ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY) : null;
+
+const STATUSES = [
+  {k:'received',  t:'Mil gaya'},
+  {k:'cutting',   t:'Cutting'},
+  {k:'stitching', t:'Silai'},
+  {k:'ready',     t:'Tayyar'},
+  {k:'delivered', t:'De diya'}
+];
+const ITEMS = ['Shalwar Kameez','Kurta','Waistcoat','Pant Shirt','Shirwani','Coat','Ladies Suit','Bachon ka Suit','Alteration','Other'];
+const NAAP = [
+  ['lambai','Lambai'],['chaati','Chaati'],['kamar','Kamar'],['daman','Daman'],
+  ['bazu','Bazu'],['teera','Teera'],['gala','Gala'],['cuff','Cuff'],
+  ['shalwar','Shalwar Lambai'],['paincha','Paincha'],['hip','Hip'],['collar','Collar']
+];
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rs = n => 'Rs ' + Number(n||0).toLocaleString('en-PK');
+const today = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const addDays = (iso,n) => { const d=new Date(iso+'T00:00:00'); d.setDate(d.getDate()+n); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const fmtDate = iso => { if(!iso) return '—'; const d=new Date(iso+'T00:00:00'); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'}); };
+const digits = s => String(s||'').replace(/\D/g,'');
+function normPhone(p){ // 0300-1234567 -> 03001234567
+  let d = digits(p);
+  if (d.startsWith('92') && d.length===12) d = '0'+d.slice(2);
+  if (d.length===10 && d.startsWith('3')) d = '0'+d;
+  return d;
+}
+const waNum = p => { const d = normPhone(p); return d.startsWith('0') ? '92'+d.slice(1) : d; };
+const validPhone = p => /^03\d{9}$/.test(normPhone(p));
+const stTitle = k => (STATUSES.find(s=>s.k===k)||{}).t || k;
+const nextSt = k => { const i = STATUSES.findIndex(s=>s.k===k); return i>=0 && i<STATUSES.length-1 ? STATUSES[i+1].k : null; };
+const due = o => Math.max(0, (o.price||0) - (o.advance||0));
+let toastT;
+function toast(m){ let t=$('#toast'); if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t);} t.textContent=m; t.classList.remove('hidden'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.add('hidden'),2600); }
+function uid(){ return (crypto.randomUUID ? crypto.randomUUID() : 'id-'+Date.now()+'-'+Math.random().toString(16).slice(2)); }
+
+/* ---------- data layer (Supabase ya Demo) ---------- */
+const DEMO_KEY = 'ks_darzi_demo_v1';
+const demo = {
+  load(){ try { return JSON.parse(localStorage.getItem(DEMO_KEY)) || null; } catch(e){ return null; } },
+  save(s){ localStorage.setItem(DEMO_KEY, JSON.stringify(s)); }
+};
+function demoState(){ return demo.load() || {shop:null, customers:[], orders:[], session:false}; }
+
+const api = {
+  async session(){
+    if (!LIVE) return demoState().session ? {id:'demo'} : null;
+    const { data } = await sb.auth.getSession();
+    return data.session ? data.session.user : null;
+  },
+  phoneEmail(phone){ return 'p' + normPhone(phone) + '@darzi.kaprasilai.pk'; },
+  async signIn(phone, pin){
+    if (!LIVE){ const s=demoState(); const ph = s.shop ? s.shop.phone : s.phone; if(!ph || ph!==normPhone(phone) || s.pin!==pin) throw new Error('Phone ya PIN ghalat hai'); s.session=true; demo.save(s); return; }
+    const { error } = await sb.auth.signInWithPassword({ email: api.phoneEmail(phone), password: pin });
+    if (error) throw new Error(error.message.includes('Invalid') ? 'Phone ya PIN ghalat hai' : error.message);
+  },
+  async signUp(phone, pin){
+    if (!LIVE){
+      const old = demoState(); if (old.shop || old.phone) throw new Error('Is phone mein pehle se demo dukaan bani hai — Login karein');
+      demo.save({shop:null, phone:normPhone(phone), pin, customers:[], orders:[], session:true}); return;
+    }
+    const { data, error } = await sb.auth.signUp({ email: api.phoneEmail(phone), password: pin });
+    if (error) throw new Error(/registered|exists/i.test(error.message) ? 'Yeh phone number pehle se register hai — Login karein' : error.message);
+    if (!data.session) throw new Error('Account bana lekin login nahi hua. Admin se kahein: Supabase mein "Confirm email" band karein.');
+  },
+  async loginPhone(){
+    if (!LIVE) return demoState().phone || (demoState().shop||{}).phone || '';
+    const { data } = await sb.auth.getSession();
+    const m = /^p(\d+)@/.exec((data.session && data.session.user.email) || ''); return m ? m[1] : '';
+  },
+  async signOut(){ S.authMode = 'login'; if (!LIVE){ const s=demoState(); s.session=false; demo.save(s); return; } await sb.auth.signOut(); },
+  async loadAll(){
+    if (!LIVE){ const s=demoState(); return { shop:s.shop, customers:s.customers, orders:s.orders }; }
+    const [a,b,c] = await Promise.all([
+      sb.from('shops').select('*').maybeSingle(),
+      sb.from('customers').select('*').order('name'),
+      sb.from('orders').select('*').order('created_at',{ascending:false})
+    ]);
+    for (const r of [a,b,c]) if (r.error) throw new Error(r.error.message);
+    return { shop:a.data, customers:b.data||[], orders:c.data||[] };
+  },
+  async insert(table, row){
+    if (!LIVE){
+      const s=demoState(); const now=new Date().toISOString();
+      const r = { id:uid(), shop_id:'demo', created_at:now, updated_at:now, ...row };
+      if (table==='orders') { r.status = r.status || 'received'; r.order_no = (s.orders.reduce((m,o)=>Math.max(m,o.order_no||0),0))+1; }
+      s[table].unshift(r); demo.save(s); return r;
+    }
+    const { data, error } = await sb.from(table).insert(row).select().single();
+    if (error) throw new Error(error.message); return data;
+  },
+  async update(table, id, patch){
+    if (!LIVE){ const s=demoState(); const r=s[table].find(x=>x.id===id); Object.assign(r, patch, {updated_at:new Date().toISOString()}); demo.save(s); return r; }
+    const { data, error } = await sb.from(table).update(patch).eq('id', id).select().single();
+    if (error) throw new Error(error.message); return data;
+  },
+  async remove(table, id){
+    if (!LIVE){ const s=demoState(); s[table]=s[table].filter(x=>x.id!==id); if(table==='customers') s.orders=s.orders.filter(o=>o.customer_id!==id); demo.save(s); return; }
+    const { error } = await sb.from(table).delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  },
+  async saveShop(row, isNew){
+    if (!LIVE){
+      const s=demoState();
+      if (isNew) s.shop = { id:'demo', phone:s.phone, city:'Layyah', paid_until:addDays(today(),30), monthly_fee:1000, status:'pending', created_at:new Date().toISOString(), ...row };
+      else Object.assign(s.shop, row);
+      demo.save(s); return s.shop;
+    }
+    let r;
+    if (isNew){ const u = await api.session(); r = await sb.from('shops').insert({ id:u.id, phone: await api.loginPhone(), ...row }).select().single(); }
+    else r = await sb.from('shops').update(row).eq('id', S.shop.id).select().single();
+    if (r.error) throw new Error(friendlyErr(r.error.message)); return r.data;
+  }
+};
+
+/* ---------- state ---------- */
+const S = { shop:null, customers:[], orders:[], tab:'orders', filter:'active', q:'', authMode:'login' };
+const cust = id => S.customers.find(c=>c.id===id) || {name:'(gahak delete)', phone:''};
+
+async function refresh(){
+  const d = await api.loadAll();
+  S.shop = d.shop; S.customers = d.customers; S.orders = d.orders;
+}
+
+async function boot(){
+  try{
+    const u = await api.session();
+    if (!u) return renderAuth();
+    await refresh();
+    if (!S.shop) return renderProfile('create');
+    if (!S.shop.cnic) return renderProfile('complete');
+    if (S.shop.status === 'blocked') return renderBlocked();
+    render();
+  }catch(e){ renderAuth(friendlyErr(e.message)); }
+}
+
+function friendlyErr(m){
+  m = String(m||'');
+  if (/shops_cnic_uniq/.test(m)) return 'Yeh CNIC pehle se kisi dukaan par register hai';
+  if (/shops_phone_uniq/.test(m)) return 'Yeh phone number pehle se register hai';
+  if (/shops_cnic_chk/.test(m)) return 'CNIC 12345-1234567-1 jaisa likhein';
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'Internet nahi chal raha — dobara koshish karein';
+  return m;
+}
+
+/* ---------- AUTH ---------- */
+function adminWA(text){ return CFG.ADMIN_WHATSAPP ? `https://wa.me/${esc(CFG.ADMIN_WHATSAPP)}?text=${encodeURIComponent(text)}` : ''; }
+
+function renderAuth(err){
+  const login = S.authMode==='login';
+  $('#app').innerHTML = `
+  <div class="auth">
+    <img class="logo" src="icon.svg" alt="">
+    <h2 class="center" style="margin:6px 0 2px">Darzi Khata</h2>
+    <p class="center muted" style="margin:0 0 18px">Orders, naap aur baqaya — sab ek jagah</p>
+    ${LIVE ? '' : '<div class="banner demo">Demo mode: data sirf isi phone mein save hoga.</div>'}
+    <div class="chips" style="margin-top:14px">
+      <button class="chip ${login?'on':''}" data-mode="login">Login</button>
+      <button class="chip ${login?'':'on'}" data-mode="signup">Nayi Dukaan</button>
+    </div>
+    <form id="authForm" class="card">
+      <label for="f_phone">Mobile number</label><input id="f_phone" required inputmode="tel" placeholder="03001234567" autocomplete="username">
+      <label for="f_pin">${login ? 'PIN (6 hindse)' : 'Naya PIN banayein (6 hindse) — yaad rakhein'}</label><input id="f_pin" required inputmode="numeric" type="password" pattern="\\d{6}" maxlength="6" autocomplete="${login?'current-password':'new-password'}">
+      ${err ? `<div class="banner bad">${esc(err)}</div>` : ''}
+      <button class="btn block" style="margin-top:14px">${login ? 'Login' : 'Aage — registration form'}</button>
+      ${login ? '' : '<p class="muted small" style="margin:10px 0 0">30 din free. Phir mahana fees.</p>'}
+    </form>
+    ${CFG.ADMIN_WHATSAPP ? `<p class="center small"><a href="${adminWA('Darzi Khata ke baare mein maloomat chahiye')}" target="_blank" rel="noopener">Madad chahiye? WhatsApp karein</a></p>` : ''}
+  </div>`;
+  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{S.authMode=b.dataset.mode; renderAuth();});
+  $('#authForm').onsubmit = async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button.btn'); btn.disabled = true;
+    const phone = $('#f_phone').value, pin = $('#f_pin').value.trim();
+    try{
+      if (!validPhone(phone)) throw new Error('Mobile number 03XXXXXXXXX jaisa likhein');
+      if (!/^\d{6}$/.test(pin)) throw new Error('PIN 6 hindson ka hona chahiye');
+      if (login) await api.signIn(phone, pin); else await api.signUp(phone, pin);
+      await boot();
+    }catch(x){ renderAuth(friendlyErr(x.message)); }
+  };
+}
+
+const SPECIALTIES = ['Gents','Ladies','Bachay','Shirwani / Coat','Waistcoat','Alteration'];
+function fmtCnic(v){ const d=digits(v).slice(0,13); return d.length>12 ? d.slice(0,5)+'-'+d.slice(5,12)+'-'+d.slice(12) : d.length>5 ? d.slice(0,5)+'-'+d.slice(5) : d; }
+
+// mode: create (nayi dukaan) | complete (purani dukaan, CNIC nahi) | edit (Mazeed se)
+async function renderProfile(mode, err){
+  const s = S.shop || {}; const edit = mode==='edit';
+  const phone = s.phone || await api.loginPhone();
+  const sp = (s.specialties||'').split(',').map(x=>x.trim()).filter(Boolean);
+  const cnicLocked = s.status==='approved';
+  $('#app').innerHTML = `<div class="auth">
+    <h2 style="margin:0 0 4px">${edit ? 'Registration ki maloomat' : 'Dukaan ki registration'}</h2>
+    <p class="muted small" style="margin:0 0 12px">Login number: <b>${esc(phone)}</b>. <span style="color:var(--red)">*</span> wali cheezein zaroori hain.</p>
+    <form id="pf" class="card">
+      <label for="p_shop">Dukaan ka naam *</label><input id="p_shop" required maxlength="60" placeholder="Misaal: Al-Madina Tailors" value="${esc(s.shop_name||'')}">
+      <label for="p_owner">Malik ka poora naam (CNIC wala) *</label><input id="p_owner" required maxlength="60" value="${esc(s.owner_name||'')}">
+      <label for="p_cnic">CNIC number *</label><input id="p_cnic" required inputmode="numeric" maxlength="15" placeholder="12345-1234567-1" value="${esc(s.cnic||'')}" ${cnicLocked?'disabled':''}>
+      ${cnicLocked ? '<div class="muted small">Approve ho chuka — CNIC badalne ke liye admin se raabta karein.</div>' : ''}
+      <label for="p_addr">Dukaan ka pata *</label><textarea id="p_addr" required rows="2" maxlength="200" placeholder="Bazaar, gali, mohalla">${esc(s.address||'')}</textarea>
+      <div class="grid2">
+        <div><label for="p_city">Shehar *</label><input id="p_city" required maxlength="40" value="${esc(s.city||'Layyah')}"></div>
+        <div><label for="p_alt">Doosra number</label><input id="p_alt" inputmode="tel" placeholder="03XXXXXXXXX" value="${esc(s.alt_phone||'')}"></div>
+      </div>
+      <div class="grid2">
+        <div><label for="p_exp">Tajurba (saal)</label><input id="p_exp" type="number" min="0" max="70" inputmode="numeric" value="${s.experience_years??''}"></div>
+        <div><label for="p_wk">Karigar kitne</label><input id="p_wk" type="number" min="0" max="500" inputmode="numeric" value="${s.workers??''}"></div>
+      </div>
+      <label>Kis cheez ki silai</label>
+      <div class="chips" style="flex-wrap:wrap">${SPECIALTIES.map(x=>`<button type="button" class="chip ${sp.includes(x)?'on':''}" data-sp="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      ${edit ? '' : `<label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink);margin-top:12px"><input type="checkbox" id="p_ok" required style="width:22px;min-height:22px;margin-top:2px"><span class="small">Main tasdeeq karta hoon ke yeh maloomat sahi hai, aur KapraSilai verification ke liye mujh se raabta kar sakta hai. Meri CNIC ki maloomat kisi aur ko nahi di jayegi.</span></label>`}
+      ${err ? `<div class="banner bad">${esc(err)}</div>` : ''}
+      <button class="btn block" style="margin-top:14px">${edit ? 'Save' : 'Registration mukammal karein'}</button>
+    </form>
+    <button class="btn ghost block" id="pback">${edit ? 'Wapas' : 'Logout'}</button>
+  </div>`;
+  const cn = $('#p_cnic'); cn.oninput = ()=>{ cn.value = fmtCnic(cn.value); };
+  document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+  $('#pback').onclick = async()=>{ if (edit){ render(); } else { await api.signOut(); boot(); } };
+  $('#pf').onsubmit = async e => {
+    e.preventDefault(); const btn=e.target.querySelector('button.btn'); btn.disabled=true;
+    try{
+      const alt = $('#p_alt').value.trim();
+      const row = {
+        shop_name: $('#p_shop').value.trim(), owner_name: $('#p_owner').value.trim(),
+        address: $('#p_addr').value.trim(), city: $('#p_city').value.trim(),
+        alt_phone: alt ? normPhone(alt) : null,
+        experience_years: $('#p_exp').value==='' ? null : parseInt($('#p_exp').value,10),
+        workers: $('#p_wk').value==='' ? null : parseInt($('#p_wk').value,10),
+        specialties: [...document.querySelectorAll('[data-sp].on')].map(b=>b.dataset.sp).join(', ') || null
+      };
+      if (!cnicLocked){ row.cnic = fmtCnic(cn.value); if (!/^\d{5}-\d{7}-\d$/.test(row.cnic)) throw new Error('CNIC 13 hindson ka hona chahiye: 12345-1234567-1'); }
+      if (alt && !validPhone(alt)) throw new Error('Doosra number 03XXXXXXXXX jaisa likhein');
+      if (!row.shop_name || !row.owner_name || !row.address || !row.city) throw new Error('* wali sab cheezein likhein');
+      S.shop = await api.saveShop(row, mode==='create');
+      if (edit){ render(); toast('Save ho gaya'); } else { await boot(); toast('Registration ho gayi! 30 din free.'); }
+    }catch(x){ renderProfile(mode, friendlyErr(x.message)); }
+  };
+}
+
+function renderBlocked(){
+  $('#app').innerHTML = `<div class="auth center">
+    <img class="logo" src="icon.svg" alt="">
+    <h2>Account band hai</h2>
+    <p class="muted">${esc(S.shop.shop_name)} ka Darzi Khata account abhi band kiya gaya hai. Wapas chalu karne ke liye KapraSilai se raabta karein.</p>
+    ${CFG.ADMIN_WHATSAPP ? `<a class="btn wa block" style="display:block;text-decoration:none;margin:12px 0" href="${adminWA('Mera Darzi Khata account band hai — '+S.shop.shop_name+' ('+S.shop.phone+')')}" target="_blank" rel="noopener">WhatsApp par raabta</a>` : ''}
+    <button class="btn ghost block" id="lo">Logout</button></div>`;
+  $('#lo').onclick = async()=>{ await api.signOut(); boot(); };
+}
+
+/* ---------- MAIN ---------- */
+// Registration free; fees tab maangi jaye jab darzi ke orders shuru ho jayein (FEE_AFTER_ORDERS)
+function regDue(){
+  const f = +CFG.REGISTRATION_FEE || 0; if (!S.shop || !f) return 0;
+  if (S.orders.length < (+CFG.FEE_AFTER_ORDERS || 1)) return 0;
+  return Math.max(0, f - (S.shop.reg_fee_paid||0));
+}
+
+function showPay(kind){
+  const s = S.shop || {}; const reg = regDue();
+  const accs = CFG.PAYMENT_ACCOUNTS || [];
+  const msg = `Darzi Khata fees bheji hai.\nDukaan: ${s.shop_name} (${s.phone})\nRaqam: Rs \nTransaction ID: `;
+  sheet(`
+    <h2>Fees kaise dein</h2>
+    <div class="card">
+      ${reg ? `<div class="row"><span class="grow">Registration fees (ek dafa)</span><b class="num">${rs(reg)}</b></div>` : ''}
+      <div class="row"><span class="grow">Mahana fees</span><b class="num">${rs(s.monthly_fee)}</b></div>
+      <div class="muted small" style="margin-top:4px">Paid until: ${fmtDate(s.paid_until)}</div>
+    </div>
+    <h3 class="sec">In mein se kisi account par bhejein</h3>
+    ${accs.length ? accs.map(a=>`<div class="card"><div class="title">${esc(a.method)}</div><div class="num" style="font-size:18px">${esc(a.number)}</div><div class="muted small">${esc(a.title||'')}</div></div>`).join('') : '<div class="card muted">Account ki maloomat ke liye WhatsApp karein.</div>'}
+    <p class="small">Bhejne ke baad <b>screenshot / Transaction ID</b> WhatsApp par bhejein. 24 ghante mein aap ka account update ho jayega.</p>
+    <div class="actions">
+      ${CFG.ADMIN_WHATSAPP ? `<a class="btn wa grow" style="text-decoration:none;text-align:center" href="${adminWA(msg)}" target="_blank" rel="noopener">WhatsApp par bhejein</a>` : ''}
+      <button class="btn ghost" onclick="closeSheet()">Band</button>
+    </div>`);
+}
+
+function subBanner(){
+  if (!LIVE) return '<div class="banner demo">Demo mode — data sirf isi phone mein hai.</div>';
+  if (!S.shop) return '';
+  const left = Math.round((new Date(S.shop.paid_until+'T00:00:00') - new Date(today()+'T00:00:00'))/86400000);
+  const pay = ` <a href="#" onclick="showPay();return false;"><b>Fees kaise dein</b></a>`;
+  let out = '';
+  if (S.shop.status === 'pending') out += `<div class="banner warn">Aap ki registration verify ho rahi hai. KapraSilai team jald raabta karegi.</div>`;
+  if (regDue()) out += `<div class="banner warn">Registration fees ${rs(regDue())} baqi hai.${pay}</div>`;
+  if (left < 0) out += `<div class="banner bad">Aap ki mahana fees (${rs(S.shop.monthly_fee)}) baqi hai.${pay}</div>`;
+  else if (left <= 5) out += `<div class="banner warn">${left} din baqi — phir ${rs(S.shop.monthly_fee)} mahana.${pay}</div>`;
+  return out;
+}
+
+function render(){
+  const t = S.tab;
+  $('#app').innerHTML = `
+  <header class="top">
+    <h1>${esc(S.shop ? S.shop.shop_name : 'Darzi Khata')}<div class="sub">Darzi Khata</div></h1>
+  </header>
+  <div class="wrap" id="main"></div>
+  <nav class="tabs"><div class="in">
+    <button data-tab="orders" class="${t==='orders'?'on':''}"><span class="ic">🧾</span>Orders</button>
+    <button data-tab="new" class="plus"><span class="ic">＋</span>Naya Order</button>
+    <button data-tab="customers" class="${t==='customers'?'on':''}"><span class="ic">👥</span>Gahak</button>
+    <button data-tab="more" class="${t==='more'?'on':''}"><span class="ic">⚙️</span>Mazeed</button>
+  </div></nav>`;
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+    if (b.dataset.tab==='new') return orderForm();
+    S.tab=b.dataset.tab; render();
+  });
+  ({orders:renderOrders, customers:renderCustomers, more:renderMore})[t]();
+}
+
+function renderOrders(){
+  const t = today(), tom = addDays(t,1);
+  const active = S.orders.filter(o=>o.status!=='delivered');
+  const dueSoon = active.filter(o=>o.due_date && o.due_date<=tom);
+  const ready = active.filter(o=>o.status==='ready');
+  const baqaya = S.orders.reduce((s,o)=>s+due(o),0);
+  const F = S.filter;
+  let list = S.orders;
+  if (F==='active') list = active;
+  else if (F==='soon') list = dueSoon;
+  else list = S.orders.filter(o=>o.status===F);
+  if (F!=='delivered') list = [...list].sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
+  const q = S.q.toLowerCase();
+  if (q) list = list.filter(o=>{ const c=cust(o.customer_id); return c.name.toLowerCase().includes(q) || (c.phone||'').includes(q) || String(o.order_no)===q; });
+
+  $('#main').innerHTML = `
+    ${subBanner()}
+    <div class="stats">
+      <button class="stat" data-f="soon"><b class="num ${dueSoon.length?'late':''}">${dueSoon.length}</b><span>Aaj/kal dene</span></button>
+      <button class="stat" data-f="ready"><b class="num">${ready.length}</b><span>Tayyar pare</span></button>
+      <button class="stat" data-f="active"><b class="num" style="font-size:17px">${rs(baqaya)}</b><span>Kul baqaya</span></button>
+    </div>
+    <input id="q" type="search" placeholder="Naam, phone ya order # dhoondein" value="${esc(S.q)}" aria-label="Search">
+    <div class="chips" style="margin-top:10px">
+      ${[['active','Chal rahe'],['soon','Aaj/kal'],...STATUSES.map(s=>[s.k,s.t])].map(([k,l])=>`<button class="chip ${F===k?'on':''}" data-f="${k}">${l}</button>`).join('')}
+    </div>
+    <div id="olist">${list.length ? list.map(orderCard).join('') : `<div class="empty">Koi order nahi.<br><br><button class="btn" id="firstOrder">＋ Naya order likhein</button></div>`}</div>`;
+  document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.filter=b.dataset.f; renderOrders();});
+  const qi = $('#q'); qi.oninput = ()=>{ S.q = qi.value; const pos=qi.selectionStart; renderOrders(); const n=$('#q'); n.focus(); n.setSelectionRange(pos,pos); };
+  if ($('#firstOrder')) $('#firstOrder').onclick = ()=>orderForm();
+  bindOrderCards();
+}
+
+function orderCard(o){
+  const c = cust(o.customer_id), n = nextSt(o.status);
+  const late = o.status!=='delivered' && o.due_date && o.due_date < today();
+  return `<div class="card">
+    <div class="row">
+      <div class="grow">
+        <div class="title">#${o.order_no||'–'} · ${esc(c.name)}</div>
+        <div class="muted">${esc(o.item)} × ${o.qty} · Delivery: <span class="${late?'late':''}">${fmtDate(o.due_date)}${late?' (late)':''}</span></div>
+      </div>
+      <span class="pill s-${o.status}">${stTitle(o.status)}</span>
+    </div>
+    <div class="row small num" style="margin-top:6px">
+      <span class="grow">Kul ${rs(o.price)} · Advance ${rs(o.advance)}</span>
+      <b class="${due(o)?'late':''}">Baqaya ${rs(due(o))}</b>
+    </div>
+    <div class="actions">
+      ${n ? `<button class="btn sm" data-next="${o.id}">→ ${stTitle(n)}</button>` : ''}
+      ${c.phone ? `<button class="btn sm wa" data-wa="${o.id}">WhatsApp</button>` : ''}
+      <button class="btn sm ghost" data-open="${o.id}">Detail</button>
+    </div>
+  </div>`;
+}
+
+function bindOrderCards(){
+  document.querySelectorAll('[data-next]').forEach(b=>b.onclick=async()=>{
+    const o = S.orders.find(x=>x.id===b.dataset.next); const n = nextSt(o.status);
+    b.disabled = true;
+    try{
+      if (n==='delivered' && due(o)>0){
+        if (!confirm(`Baqaya ${rs(due(o))} — kya poori raqam mil gayi?\nOK = haan, baqaya zero kar dein.\nCancel = abhi nahi diya.`)){
+          await api.update('orders', o.id, {status:n});
+        } else await api.update('orders', o.id, {status:n, advance:o.price});
+      } else await api.update('orders', o.id, {status:n});
+      await refresh(); renderOrders();
+      if (n==='ready' && cust(o.customer_id).phone) { toast('Tayyar! Gahak ko WhatsApp par bata dein'); }
+    }catch(x){ toast(x.message); b.disabled=false; }
+  });
+  document.querySelectorAll('[data-wa]').forEach(b=>b.onclick=()=>sendWA(S.orders.find(x=>x.id===b.dataset.wa)));
+  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>orderDetail(b.dataset.open));
+}
+
+function waText(o){
+  const c = cust(o.customer_id), shop = S.shop ? S.shop.shop_name : '';
+  const head = `Assalam o Alaikum ${c.name},\n`;
+  const money = `\nKul: ${rs(o.price)} | Advance: ${rs(o.advance)} | Baqaya: ${rs(due(o))}`;
+  let body;
+  if (o.status==='ready') body = `Aap ka order #${o.order_no} (${o.item} × ${o.qty}) tayyar hai. Meharbani farma kar le jayein.`;
+  else if (o.status==='delivered') body = `Order #${o.order_no} aap ko de diya gaya. Shukriya!`;
+  else body = `Aap ka order #${o.order_no} (${o.item} × ${o.qty}) mil gaya hai. Delivery: ${fmtDate(o.due_date)}.`;
+  return head + body + money + `\n\n— ${shop}`;
+}
+function sendWA(o){
+  const c = cust(o.customer_id);
+  window.open(`https://wa.me/${waNum(c.phone)}?text=${encodeURIComponent(waText(o))}`, '_blank', 'noopener');
+}
+
+/* ---------- sheets ---------- */
+function sheet(html){
+  closeSheet();
+  const bg = document.createElement('div'); bg.className='sheet-bg'; bg.id='sheet';
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  bg.onclick = e => { if (e.target===bg) closeSheet(); };
+  document.body.appendChild(bg);
+  return bg;
+}
+function closeSheet(){ const s=$('#sheet'); if(s) s.remove(); }
+
+function orderForm(o, presetCustomer){
+  const edit = !!o; o = o || {};
+  const custOpts = S.customers.map(c=>`<option value="${c.id}" ${ (o.customer_id||presetCustomer)===c.id?'selected':''}>${esc(c.name)}${c.phone?' — '+esc(c.phone):''}</option>`).join('');
+  sheet(`
+    <h2>${edit ? 'Order #'+o.order_no+' badlein' : 'Naya Order'}</h2>
+    <form id="of">
+      <label for="o_c">Gahak</label>
+      <select id="o_c"><option value="__new">＋ Naya gahak</option>${custOpts}</select>
+      <div id="newC" class="grid2">
+        <div><label for="o_cn">Naam</label><input id="o_cn" maxlength="60"></div>
+        <div><label for="o_cp">Phone</label><input id="o_cp" inputmode="tel" placeholder="03001234567"></div>
+      </div>
+      <div class="grid2">
+        <div><label for="o_i">Kapra / kaam</label><select id="o_i">${ITEMS.map(i=>`<option ${ (o.item||ITEMS[0])===i?'selected':''}>${i}</option>`).join('')}</select></div>
+        <div><label for="o_q">Tadaad</label><input id="o_q" type="number" min="1" value="${o.qty||1}" inputmode="numeric"></div>
+      </div>
+      <div class="grid2">
+        <div><label for="o_p">Kul raqam (Rs)</label><input id="o_p" type="number" min="0" value="${o.price??''}" inputmode="numeric" required></div>
+        <div><label for="o_a">Advance (Rs)</label><input id="o_a" type="number" min="0" value="${o.advance??0}" inputmode="numeric"></div>
+      </div>
+      <label for="o_d">Delivery ki tareekh</label>
+      <input id="o_d" type="date" value="${o.due_date || addDays(today(),7)}">
+      <div class="chips" style="margin-top:6px">${[3,5,7,10,15].map(n=>`<button type="button" class="chip" data-days="${n}">${n} din</button>`).join('')}</div>
+      <label for="o_n">Note (design, collar, cuff, jaib…)</label>
+      <textarea id="o_n" rows="2" maxlength="500">${esc(o.notes||'')}</textarea>
+      <div class="actions">
+        <button class="btn grow">${edit?'Save':'Order save karein'}</button>
+        <button type="button" class="btn ghost" id="oc">Wapas</button>
+      </div>
+    </form>`);
+  const sel = $('#o_c');
+  if (!edit && !presetCustomer && S.customers.length) sel.value = '__new';
+  const sync = ()=> $('#newC').classList.toggle('hidden', sel.value!=='__new');
+  sel.onchange = sync; sync();
+  document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{ $('#o_d').value = addDays(today(), +b.dataset.days); });
+  $('#oc').onclick = closeSheet;
+  $('#of').onsubmit = async e => {
+    e.preventDefault(); const btn=e.target.querySelector('button.btn'); btn.disabled=true;
+    try{
+      let cid = sel.value;
+      if (cid==='__new'){
+        const name = $('#o_cn').value.trim(), phone = $('#o_cp').value.trim();
+        if (!name) throw new Error('Gahak ka naam likhein');
+        if (phone && !validPhone(phone)) throw new Error('Phone 03XXXXXXXXX jaisa likhein');
+        const c = await api.insert('customers', { name, phone: phone?normPhone(phone):null, naap:{} });
+        cid = c.id;
+      }
+      const price = Math.max(0, parseInt($('#o_p').value||'0',10)), advance = Math.max(0, parseInt($('#o_a').value||'0',10));
+      if (advance > price) throw new Error('Advance kul raqam se zyada nahi ho sakta');
+      const row = { customer_id:cid, item:$('#o_i').value, qty:Math.max(1,parseInt($('#o_q').value||'1',10)), price, advance, due_date:$('#o_d').value||null, notes:$('#o_n').value.trim()||null };
+      let saved;
+      if (edit) saved = await api.update('orders', o.id, row);
+      else saved = await api.insert('orders', row);
+      await refresh();
+      closeSheet(); S.tab='orders'; render();
+      if (!edit){
+        const c = cust(cid);
+        toast('Order #'+saved.order_no+' save ho gaya');
+        if (c.phone && confirm('Gahak ko WhatsApp par order ki raseed bhejein?')) sendWA(S.orders.find(x=>x.id===saved.id)||saved);
+        else if (!Object.keys(c.naap||{}).length && confirm(c.name+' ka naap abhi likhna hai?')) customerForm(c);
+      }
+    }catch(x){ toast(x.message); btn.disabled=false; }
+  };
+}
+
+function orderDetail(id){
+  const o = S.orders.find(x=>x.id===id); if(!o) return;
+  const c = cust(o.customer_id);
+  sheet(`
+    <div class="row"><h2 class="grow">Order #${o.order_no}</h2><span class="pill s-${o.status}">${stTitle(o.status)}</span></div>
+    <div class="muted">${esc(c.name)} ${c.phone?'· '+esc(c.phone):''}</div>
+    <div class="card" style="margin-top:12px">
+      <div>${esc(o.item)} × ${o.qty}</div>
+      <div class="muted small">Delivery: ${fmtDate(o.due_date)} · Likha: ${fmtDate((o.created_at||'').slice(0,10))}</div>
+      ${o.notes?`<div style="margin-top:6px">${esc(o.notes)}</div>`:''}
+      <div class="row num" style="margin-top:8px"><span class="grow">Kul ${rs(o.price)} · Advance ${rs(o.advance)}</span><b class="${due(o)?'late':''}">Baqaya ${rs(due(o))}</b></div>
+    </div>
+    ${naapBlock(c)}
+    <label>Status</label>
+    <div class="chips">${STATUSES.map(s=>`<button class="chip ${o.status===s.k?'on':''}" data-st="${s.k}">${s.t}</button>`).join('')}</div>
+    ${due(o)>0 ? `<form id="payF" class="row" style="margin-top:6px"><input id="payA" type="number" min="1" max="${due(o)}" placeholder="Raqam mili (Rs)" inputmode="numeric" aria-label="Payment"><button class="btn">Jama</button></form>` : ''}
+    <div class="actions">
+      ${c.phone?'<button class="btn wa" id="dw">WhatsApp</button>':''}
+      <button class="btn ghost" id="de">Badlein</button>
+      <button class="btn ghost" id="dn">Naap</button>
+      <button class="btn danger" id="dd">Delete</button>
+    </div>`);
+  document.querySelectorAll('[data-st]').forEach(b=>b.onclick=async()=>{ try{ await api.update('orders',o.id,{status:b.dataset.st}); await refresh(); render(); orderDetail(id);}catch(x){toast(x.message);} });
+  if ($('#payF')) $('#payF').onsubmit = async e=>{ e.preventDefault(); const a=parseInt($('#payA').value||'0',10); if(a<=0) return;
+    try{ await api.update('orders',o.id,{advance:Math.min(o.price, (o.advance||0)+a)}); await refresh(); render(); orderDetail(id); toast(rs(a)+' jama ho gaye'); }catch(x){toast(x.message);} };
+  if ($('#dw')) $('#dw').onclick = ()=>sendWA(o);
+  $('#de').onclick = ()=>orderForm(o);
+  $('#dn').onclick = ()=>customerForm(c);
+  $('#dd').onclick = async()=>{ if(!confirm('Order #'+o.order_no+' delete karein? Yeh wapas nahi aayega.')) return;
+    try{ await api.remove('orders',o.id); await refresh(); closeSheet(); render(); toast('Delete ho gaya'); }catch(x){toast(x.message);} };
+}
+
+function naapBlock(c){
+  const n = c.naap || {}; const keys = NAAP.filter(([k])=>n[k]);
+  if (!keys.length) return '<div class="muted small" style="margin:8px 0">Naap abhi nahi likha.</div>';
+  return `<div class="naap">${keys.map(([k,l])=>`<div>${l}<b class="num">${esc(n[k])}</b></div>`).join('')}</div>${n.note?`<div class="small muted" style="margin-top:6px">${esc(n.note)}</div>`:''}`;
+}
+
+/* ---------- customers ---------- */
+function renderCustomers(){
+  const q = S.q.toLowerCase();
+  let list = S.customers;
+  if (q) list = list.filter(c=>c.name.toLowerCase().includes(q) || (c.phone||'').includes(q));
+  $('#main').innerHTML = `
+    <div class="row" style="margin:14px 0 10px">
+      <input id="cq" type="search" class="grow" placeholder="Gahak dhoondein" value="${esc(S.q)}" aria-label="Search">
+      <button class="btn" id="cadd">＋ Gahak</button>
+    </div>
+    ${list.length ? list.map(c=>{
+      const os = S.orders.filter(o=>o.customer_id===c.id); const b = os.reduce((s,o)=>s+due(o),0);
+      return `<div class="card row" data-c="${c.id}" style="cursor:pointer">
+        <div class="grow"><div class="title">${esc(c.name)}</div><div class="muted">${esc(c.phone||'—')} · ${os.length} order</div></div>
+        ${b?`<b class="late num small">${rs(b)}</b>`:''}
+      </div>`; }).join('') : '<div class="empty">Abhi koi gahak nahi.</div>'}`;
+  const qi=$('#cq'); qi.oninput=()=>{S.q=qi.value; const p=qi.selectionStart; renderCustomers(); const n=$('#cq'); n.focus(); n.setSelectionRange(p,p);};
+  $('#cadd').onclick = ()=>customerForm();
+  document.querySelectorAll('[data-c]').forEach(el=>el.onclick=()=>customerDetail(el.dataset.c));
+}
+
+function customerDetail(id){
+  const c = S.customers.find(x=>x.id===id); if(!c) return;
+  const os = S.orders.filter(o=>o.customer_id===id);
+  sheet(`
+    <h2>${esc(c.name)}</h2><div class="muted">${esc(c.phone||'Phone nahi')}</div>
+    <h3 class="sec">Naap</h3>${naapBlock(c)}
+    <div class="actions">
+      <button class="btn" id="cn">Naya order</button>
+      <button class="btn ghost" id="ce">Naap / badlein</button>
+      ${c.phone?`<a class="btn wa" style="text-decoration:none" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener">WhatsApp</a>`:''}
+    </div>
+    <h3 class="sec">Orders (${os.length})</h3>
+    ${os.map(o=>`<div class="card row" data-open="${o.id}" style="cursor:pointer"><div class="grow">#${o.order_no} · ${esc(o.item)} × ${o.qty}<div class="muted small">${fmtDate(o.due_date)} · Baqaya ${rs(due(o))}</div></div><span class="pill s-${o.status}">${stTitle(o.status)}</span></div>`).join('') || '<div class="muted">Koi order nahi</div>'}
+    <div class="actions"><button class="btn danger" id="cd">Gahak delete</button></div>`);
+  $('#cn').onclick = ()=>orderForm(null, id);
+  $('#ce').onclick = ()=>customerForm(c);
+  document.querySelectorAll('#sheet [data-open]').forEach(b=>b.onclick=()=>orderDetail(b.dataset.open));
+  $('#cd').onclick = async()=>{ if(!confirm(c.name+' aur us ke '+os.length+' orders delete karein? Yeh wapas nahi aayenge.')) return;
+    try{ await api.remove('customers',id); await refresh(); closeSheet(); render(); toast('Delete ho gaya'); }catch(x){toast(x.message);} };
+}
+
+function customerForm(c){
+  const edit = !!c; c = c || {naap:{}}; const n = c.naap || {};
+  sheet(`
+    <h2>${edit?esc(c.name):'Naya gahak'}</h2>
+    <form id="cf">
+      <div class="grid2">
+        <div><label for="c_n">Naam</label><input id="c_n" required maxlength="60" value="${esc(c.name||'')}"></div>
+        <div><label for="c_p">Phone</label><input id="c_p" inputmode="tel" placeholder="03001234567" value="${esc(c.phone||'')}"></div>
+      </div>
+      <h3 class="sec">Naap (inch)</h3>
+      <div class="grid3">${NAAP.map(([k,l])=>`<div><label for="n_${k}">${l}</label><input id="n_${k}" inputmode="decimal" maxlength="8" value="${esc(n[k]||'')}"></div>`).join('')}</div>
+      <label for="n_note">Naap ka note</label><input id="n_note" maxlength="200" value="${esc(n.note||'')}" placeholder="Misaal: kandha jhuka hua, loose fitting">
+      <div class="actions"><button class="btn grow">Save</button><button type="button" class="btn ghost" id="cc">Wapas</button></div>
+    </form>`);
+  $('#cc').onclick = closeSheet;
+  $('#cf').onsubmit = async e=>{
+    e.preventDefault(); const btn=e.target.querySelector('button.btn'); btn.disabled=true;
+    try{
+      const phone = $('#c_p').value.trim();
+      if (phone && !validPhone(phone)) throw new Error('Phone 03XXXXXXXXX jaisa likhein');
+      const naap = {}; NAAP.forEach(([k])=>{ const v=$('#n_'+k).value.trim(); if(v) naap[k]=v; });
+      const note = $('#n_note').value.trim(); if (note) naap.note = note;
+      const row = { name:$('#c_n').value.trim(), phone: phone?normPhone(phone):null, naap };
+      const saved = edit ? await api.update('customers', c.id, row) : await api.insert('customers', row);
+      await refresh(); closeSheet(); S.tab='customers'; render(); customerDetail(saved.id); toast('Save ho gaya');
+    }catch(x){ toast(x.message); btn.disabled=false; }
+  };
+}
+
+/* ---------- more ---------- */
+function renderMore(){
+  const s = S.shop || {};
+  const delivered = S.orders.filter(o=>o.status==='delivered');
+  const m = today().slice(0,7);
+  const monthOrders = S.orders.filter(o=>(o.created_at||'').slice(0,7)===m);
+  $('#main').innerHTML = `
+    ${subBanner()}
+    <h3 class="sec">Is mahine</h3>
+    <div class="stats">
+      <div class="stat"><b class="num">${monthOrders.length}</b><span>Naye orders</span></div>
+      <div class="stat"><b class="num" style="font-size:16px">${rs(monthOrders.reduce((a,o)=>a+(o.price||0),0))}</b><span>Kul kaam</span></div>
+      <div class="stat"><b class="num">${delivered.length}</b><span>Ab tak diye</span></div>
+    </div>
+    <h3 class="sec">Dukaan</h3>
+    <div class="card">
+      <div class="row"><div class="grow title">${esc(s.shop_name||'')}</div><span class="pill ${s.status==='approved'?'s-ready':'s-stitching'}">${s.status==='approved'?'Verified':'Verify ho rahi'}</span></div>
+      <div class="muted small" style="margin-top:4px">${esc(s.owner_name||'')} · CNIC ${esc(s.cnic||'—')}<br>${esc(s.address||'')}, ${esc(s.city||'')}<br>Login: ${esc(s.phone||'')}${s.alt_phone?' · '+esc(s.alt_phone):''}${s.specialties?'<br>'+esc(s.specialties):''}</div>
+      ${LIVE?`<div class="small" style="margin-top:8px">Fees ${rs(s.monthly_fee)}/mahina · Paid until <b>${fmtDate(s.paid_until)}</b></div>`:''}
+      <button class="btn ghost block" id="pedit" style="margin-top:10px">Registration ki maloomat badlein</button>
+      <button class="btn block" style="margin-top:8px" onclick="showPay()">Fees kaise dein</button>
+    </div>
+    <div class="card">
+      <div class="title">Phone par app ki tarah lagayein</div>
+      <div class="muted small">Chrome menu (⋮) → "Add to Home screen". Phir yeh icon se seedha khulega.</div>
+    </div>
+    <button class="btn ghost block" id="exp">Backup (CSV) download</button>
+    <button class="btn danger block" style="margin-top:10px" id="lo">Logout</button>
+    <p class="center muted small" style="margin-top:20px">Darzi Khata · KapraSilai.pk</p>`;
+  $('#pedit').onclick = ()=>renderProfile('edit');
+  $('#lo').onclick = async()=>{ if(!confirm('Logout karein?')) return; await api.signOut(); S.tab='orders'; boot(); };
+  $('#exp').onclick = exportCSV;
+}
+
+function exportCSV(){
+  const q = v => '"' + String(v ?? '').replace(/"/g,'""') + '"';
+  const rows = [['Order#','Gahak','Phone','Kaam','Tadaad','Kul','Advance','Baqaya','Status','Delivery','Note']];
+  S.orders.forEach(o=>{ const c=cust(o.customer_id); rows.push([o.order_no,c.name,c.phone,o.item,o.qty,o.price,o.advance,due(o),stTitle(o.status),o.due_date,o.notes]); });
+  const blob = new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')], {type:'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'darzi-khata-'+today()+'.csv'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+if (LIVE) sb.auth.onAuthStateChange((ev)=>{ if (ev==='SIGNED_OUT') renderAuth(); });
+boot();
+</script>
+</body>
+</html>
