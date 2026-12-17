@@ -7,7 +7,9 @@
 <meta name="theme-color" content="#065f46">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Darzi Khata">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -193,6 +195,7 @@ function renderAuth(err){
       <button class="btn block" style="margin-top:14px">${login ? 'Login' : 'Aage — registration form'}</button>
       ${login ? '' : '<p class="muted small" style="margin:10px 0 0">30 din free. Phir mahana fees.</p>'}
     </form>
+    ${installBtn()}
     ${CFG.ADMIN_WHATSAPP ? `<p class="center small"><a href="${adminWA('Darzi Khata ke baare mein maloomat chahiye')}" target="_blank" rel="noopener">Madad chahiye? WhatsApp karein</a></p>` : ''}
   </div>`;
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{S.authMode=b.dataset.mode; renderAuth();});
@@ -634,10 +637,7 @@ function renderMore(){
       <button class="btn ghost block" id="pedit" style="margin-top:10px">Registration ki maloomat badlein</button>
       <button class="btn block" style="margin-top:8px" onclick="showPay()">Fees kaise dein</button>
     </div>
-    <div class="card">
-      <div class="title">Phone par app ki tarah lagayein</div>
-      <div class="muted small">Chrome menu (⋮) → "Add to Home screen". Phir yeh icon se seedha khulega.</div>
-    </div>
+    ${installBtn('margin-bottom:10px')}
     <button class="btn ghost block" id="exp">Backup (CSV) download</button>
     <button class="btn danger block" style="margin-top:10px" id="lo">Logout</button>
     <p class="center muted small" style="margin-top:20px">Darzi Khata · KapraSilai.pk</p>`;
@@ -654,6 +654,32 @@ function exportCSV(){
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'darzi-khata-'+today()+'.csv'; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
 }
+
+/* ---------- App download (install) ---------- */
+let installEvt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+window.addEventListener('appinstalled', () => { installEvt = null; toast('App install ho gayi! Home screen par "Darzi Khata" dekhein.'); });
+function installBtn(extra){ return isStandalone() ? '' : `<button type="button" class="btn block wa" style="margin-top:10px;${extra||''}" onclick="installApp()">📲 App Download karein</button>`; }
+async function installApp(){
+  if (installEvt){ installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome!=='accepted') toast('Jab chahein dobara dabayein'); return; }
+  const ios = isIOS();
+  sheet(`<h2>App phone par lagayein</h2>
+    ${ios ? `<div class="card"><b>iPhone / iPad (Safari mein):</b><ol style="margin:8px 0 0;padding-left:20px;line-height:1.8">
+      <li>Neeche <b>Share</b> ka nishaan dabayein (⬆️ dabba)</li>
+      <li><b>"Add to Home Screen"</b> chunein</li>
+      <li>Upar <b>Add</b> dabayein</li></ol>
+      <div class="muted small" style="margin-top:6px">Chrome mein ho to pehle yeh link Safari mein kholein: kaprasilai.pk/darzi</div></div>`
+    : `<div class="card"><b>Android (Chrome mein):</b><ol style="margin:8px 0 0;padding-left:20px;line-height:1.8">
+      <li>Upar daayein <b>⋮</b> (teen nuqte) dabayein</li>
+      <li><b>"Install app"</b> ya <b>"Add to Home screen"</b> dabayein</li>
+      <li><b>Install</b> dabayein</li></ol></div>`}
+    <p class="muted small">Phir home screen par <b>Darzi Khata</b> ka icon aa jayega, aur yeh aam app ki tarah khulegi.</p>
+    <button class="btn ghost block" onclick="closeSheet()">Theek hai</button>`);
+}
+if ('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+if (/[?&]install=1/.test(location.search)) setTimeout(()=>{ if(!isStandalone()) installApp(); }, 1200);
 
 if (LIVE) sb.auth.onAuthStateChange((ev)=>{ if (ev==='SIGNED_OUT') renderAuth(); });
 boot();
