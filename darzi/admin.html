@@ -43,7 +43,7 @@ if (!CFG.SUPABASE_URL || !window.supabase){ document.getElementById('app').inner
 const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const emailOf = p => 'p' + normPhone(p) + '@darzi.kaprasilai.pk';
 
-const A = { shops:[], filter:'pending', q:'', mode:'login' };
+const A = { shops:[], bookings:[], riders:[], view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
 
 async function boot(){
   const { data } = await sb.auth.getSession();
@@ -54,6 +54,9 @@ async function boot(){
     return renderLogin(r.error.message, true);
   }
   A.shops = r.data || [];
+  const [rb, rr] = await Promise.all([sb.rpc('admin_bookings'), sb.rpc('admin_riders')]);
+  A.err03 = rb.error ? rb.error.message : (rr.error ? rr.error.message : null);
+  A.bookings = rb.data || []; A.riders = rr.data || [];
   render();
 }
 
@@ -89,7 +92,34 @@ const regDue = s => Math.max(0, (+CFG.REGISTRATION_FEE||0) - (s.reg_fee_paid||0)
 const ST = { pending:['Pending','s-stitching'], approved:['Approved','s-ready'], blocked:['Blocked','s-delivered'] };
 
 function render(){
-  const all = A.shops, t = today();
+  const nb = A.bookings.filter(b=>b.status==='new').length;
+  const pr = A.riders.filter(r=>r.status==='pending').length;
+  $('#app').innerHTML = `
+  <header class="top"><h1>KapraSilai — Admin<div class="sub">${A.shops.length} darzi · ${A.bookings.length} bookings · ${A.riders.length} riders</div></h1>
+    <button class="btn sm ghost" style="color:#fff;border-color:#57534e" id="rf">Refresh</button></header>
+  <div class="wrap">
+    <div class="chips" style="margin-top:12px">
+      <button class="chip ${A.view==='bookings'?'on':''}" data-v="bookings">📦 Bookings${nb?' ('+nb+' nayi)':''}</button>
+      <button class="chip ${A.view==='shops'?'on':''}" data-v="shops">🧵 Darzi</button>
+      <button class="chip ${A.view==='riders'?'on':''}" data-v="riders">🏍️ Riders${pr?' ('+pr+' pending)':''}</button>
+    </div>
+    <div id="body"></div>
+    <button class="btn ghost block" id="lo" style="margin-top:20px">Logout</button>
+  </div>`;
+  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ A.view=b.dataset.v; A.q=''; render(); });
+  $('#rf').onclick = boot;
+  $('#lo').onclick = async()=>{ await sb.auth.signOut(); renderLogin(); };
+  if (A.err03 && A.view!=='shops') { $('#body').innerHTML = `<div class="banner warn">Bookings / Riders ke liye Supabase mein <b>fix-03-bookings-riders.sql</b> chalayein. (${esc(A.err03)})</div>`; return; }
+  ({shops:renderShops, bookings:renderBookings, riders:renderRiders})[A.view]();
+}
+
+function searchBox(ph){
+  return `<input id="q" type="search" placeholder="${ph}" value="${esc(A.q)}" aria-label="Search" style="margin-top:6px">`;
+}
+function bindSearch(fn){ const qi=$('#q'); if(!qi) return; qi.oninput=()=>{A.q=qi.value; const p=qi.selectionStart; fn(); const n=$('#q'); n.focus(); n.setSelectionRange(p,p);}; }
+
+function renderShops(){
+  const all = A.shops;
   const approved = all.filter(s=>s.status==='approved');
   const feeDue = all.filter(s=>s.status!=='blocked' && (daysLeft(s)<0 || (regDue(s)>0 && s.orders>=(+CFG.FEE_AFTER_ORDERS||1))));
   const expected = approved.reduce((a,s)=>a+(s.monthly_fee||0),0);
@@ -101,29 +131,187 @@ function render(){
   else if (A.filter==='due') list = feeDue;
   const q = A.q.toLowerCase();
   if (q) list = list.filter(s=>[s.shop_name,s.owner_name,s.phone,s.cnic,s.city].join(' ').toLowerCase().includes(q));
-
-  $('#app').innerHTML = `
-  <header class="top"><h1>Darzi Khata — Admin<div class="sub">${all.length} dukaanen</div></h1>
-    <button class="btn sm ghost" style="color:#fff;border-color:#57534e" id="rf">Refresh</button></header>
-  <div class="wrap">
-    <div class="stats four" style="margin-top:14px">
+  $('#body').innerHTML = `
+    <div class="stats four">
       <div class="stat"><b class="num">${all.filter(s=>s.status==='pending').length}</b><span>Verify karni</span></div>
       <div class="stat"><b class="num">${approved.length}</b><span>Approved</span></div>
       <div class="stat"><b class="num" style="font-size:17px">${rs(expected)}</b><span>Mahana aamdani (approved)</span></div>
       <div class="stat"><b class="num" style="font-size:17px">${rs(collected)}</b><span>Ab tak wasool</span></div>
     </div>
-    <input id="q" type="search" placeholder="Naam, phone, CNIC, shehar" value="${esc(A.q)}" aria-label="Search">
+    ${searchBox('Naam, phone, CNIC, shehar')}
     <div class="chips" style="margin-top:10px">
       ${[['pending','Pending'],['due','Fees baqi ('+feeDue.length+')'],['approved','Approved'],['blocked','Blocked'],['all','Sab']].map(([k,l])=>`<button class="chip ${A.filter===k?'on':''}" data-f="${k}">${l}</button>`).join('')}
     </div>
-    ${list.length ? list.map(card).join('') : '<div class="empty">Is list mein koi dukaan nahi.</div>'}
-    <button class="btn ghost block" id="lo" style="margin-top:20px">Logout</button>
-  </div>`;
-  document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{A.filter=b.dataset.f; render();});
-  const qi=$('#q'); qi.oninput=()=>{A.q=qi.value; const p=qi.selectionStart; render(); const n=$('#q'); n.focus(); n.setSelectionRange(p,p);};
-  $('#rf').onclick = boot;
-  $('#lo').onclick = async()=>{ await sb.auth.signOut(); renderLogin(); };
+    ${list.length ? list.map(card).join('') : '<div class="empty">Is list mein koi dukaan nahi.</div>'}`;
+  document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{A.filter=b.dataset.f; renderShops();});
+  bindSearch(renderShops);
   document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act, A.shops.find(s=>s.id===b.dataset.id)));
+}
+
+/* ---------- BOOKINGS ---------- */
+const BST = {
+  new:['Nayi','s-stitching'], confirmed:['Confirm','s-cutting'], pickup:['Rider ke paas','s-cutting'], at_tailor:['Darzi ke paas','s-cutting'],
+  stitching:['Silai','s-stitching'], ready:['Tayyar','s-ready'], out_for_delivery:['Delivery par','s-ready'], delivered:['Delivered','s-delivered'], cancelled:['Cancel','s-delivered']
+};
+const total = b => (b.stitch_price||0) + (b.delivery_fee||0);
+
+function renderBookings(){
+  const all = A.bookings;
+  const open = all.filter(b=>!['delivered','cancelled'].includes(b.status));
+  const done = all.filter(b=>b.status==='delivered');
+  const earn = done.reduce((a,b)=>a+(b.platform_fee||0)+(b.delivery_fee||0),0);
+  let list = A.bfilter==='new' ? all.filter(b=>b.status==='new') : A.bfilter==='open' ? open : A.bfilter==='ready' ? all.filter(b=>b.status==='ready') : A.bfilter==='done' ? done : all;
+  const q = A.q.toLowerCase();
+  if (q) list = list.filter(b=>[b.code,b.cust_name,b.cust_phone,b.area,b.shop_name].join(' ').toLowerCase().includes(q));
+  $('#body').innerHTML = `
+    <div class="stats four">
+      <div class="stat"><b class="num">${all.filter(b=>b.status==='new').length}</b><span>Nayi (call karni)</span></div>
+      <div class="stat"><b class="num">${open.length}</b><span>Chal rahi</span></div>
+      <div class="stat"><b class="num">${done.length}</b><span>Delivered</span></div>
+      <div class="stat"><b class="num" style="font-size:17px">${rs(earn)}</b><span>KapraSilai kamai (fee + delivery)</span></div>
+    </div>
+    <div class="row small"><span class="grow muted">Gahak ka order page:</span><a class="link" href="/order/" target="_blank">kaprasilai.pk/order</a></div>
+    ${searchBox('Code, gahak, phone, ilaqa, darzi')}
+    <div class="chips" style="margin-top:10px">${[['new','Nayi'],['open','Chal rahi'],['ready','Tayyar'],['done','Delivered'],['all','Sab']].map(([k,l])=>`<button class="chip ${A.bfilter===k?'on':''}" data-bf="${k}">${l}</button>`).join('')}</div>
+    ${list.length ? list.map(bCard).join('') : '<div class="empty">Koi booking nahi.</div>'}`;
+  document.querySelectorAll('[data-bf]').forEach(b=>b.onclick=()=>{A.bfilter=b.dataset.bf; renderBookings();});
+  bindSearch(renderBookings);
+  document.querySelectorAll('[data-bact]').forEach(b=>b.onclick=()=>bAct(b.dataset.bact, A.bookings.find(x=>x.id===b.dataset.id)));
+}
+
+function naapText(b){
+  const n = b.naap||{}; const k = Object.keys(n);
+  const mode = {sample:'Sample suit rider laayega', form:'Form mein', visit:'Ghar ja kar lena hai'}[b.naap_mode] || b.naap_mode;
+  return mode + (k.length ? ': ' + k.map(x=>x+' '+n[x]).join(', ') : '');
+}
+
+function bCard(b){
+  const [t,c] = BST[b.status] || [b.status,''];
+  return `<div class="card">
+    <div class="row"><div class="grow"><div class="title">${esc(b.code)} · ${esc(b.item)} × ${b.qty}</div>
+      <div class="muted small">${new Date(b.created_at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div>
+      <span class="pill ${c}">${t}</span></div>
+    <div class="kv">
+      <span>Gahak</span><span>${esc(b.cust_name)} · <a class="link" href="tel:${esc(b.cust_phone)}">${esc(b.cust_phone)}</a> · <a class="link" href="https://wa.me/${waNum(b.cust_phone)}" target="_blank" rel="noopener">WA</a></span>
+      <span>Pata</span><span>${esc(b.address)}${b.area?', '+esc(b.area):''}</span>
+      <span>Naap</span><span>${esc(naapText(b))}</span>
+      ${b.notes?`<span>Note</span><span>${esc(b.notes)}</span>`:''}
+      <span>Pick&drop</span><span>${b.pickup?'Haan':'Nahi (gahak khud)'}</span>
+      ${b.preferred_shop_name?`<span>Pasand</span><span>${esc(b.preferred_shop_name)}</span>`:''}
+      <span>Darzi</span><span>${b.shop_name?esc(b.shop_name)+(b.order_no?' (order #'+b.order_no+')':''):'<b class="late">Abhi nahi diya</b>'}</span>
+      <span>Rider</span><span>${b.rider_pickup_name?'Pick: '+esc(b.rider_pickup_name):'Pick: —'} · ${b.rider_drop_name?'Drop: '+esc(b.rider_drop_name):'Drop: —'}</span>
+      <span>Qeemat</span><span class="num">${b.stitch_price!=null?'Silai '+rs(b.stitch_price)+' + delivery '+rs(b.delivery_fee)+' = <b>'+rs(total(b))+'</b> · KS fee '+rs(b.platform_fee):'<b class="late">Tay nahi</b>'}</span>
+      ${b.cash_collected?`<span>Wasool</span><span class="num">${rs(b.cash_collected)}</span>`:''}
+      ${b.admin_notes?`<span>Admin note</span><span>${esc(b.admin_notes)}</span>`:''}
+    </div>
+    <div class="actions">
+      ${!['delivered','cancelled'].includes(b.status)?`<button class="btn sm" data-bact="assign" data-id="${b.id}">Darzi / Rider / Qeemat</button>`:''}
+      <button class="btn sm wa" data-bact="wa" data-id="${b.id}">Gahak ko message</button>
+      ${!['delivered','cancelled'].includes(b.status)?`<button class="btn sm ghost" data-bact="status" data-id="${b.id}">Status</button>`:''}
+    </div>
+  </div>`;
+}
+
+async function bUpd(args, msg){
+  const r = await sb.rpc('admin_assign_booking', args);
+  if (r.error) return toast(r.error.message);
+  toast(msg); closeSheet(); boot();
+}
+
+function bAct(a, b){
+  if (a==='assign') return assignSheet(b);
+  if (a==='wa') return bMsgSheet(b);
+  if (a==='status') return statusSheet(b);
+}
+
+function assignSheet(b){
+  const shops = A.shops.filter(s=>s.status==='approved');
+  const riders = A.riders.filter(r=>r.status==='approved');
+  const rOpt = sel => `<option value="">— koi nahi —</option>` + riders.map(r=>`<option value="${r.id}" ${sel===r.id?'selected':''}>${esc(r.name)} (${r.active_jobs} kaam)</option>`).join('');
+  const price = b.stitch_price ?? ((CFG.PRICE_FROM||{})[b.item]||0) * b.qty;
+  sheet(`<h2>${esc(b.code)} — darzi, rider, qeemat</h2>
+    <form id="af">
+      <label for="a_s">Darzi ${b.order_id?'(order ban chuka — badal nahi sakte)':''}</label>
+      <select id="a_s" ${b.order_id?'disabled':''}><option value="">— chunein —</option>${shops.map(s=>`<option value="${s.id}" ${(b.shop_id||b.preferred_shop)===s.id?'selected':''}>${esc(s.shop_name)} · ${s.orders_30d} order/30 din</option>`).join('')}</select>
+      ${!shops.length?'<div class="banner warn small">Koi approved darzi nahi — pehle Darzi tab se approve karein.</div>':''}
+      <div class="grid3">
+        <div><label for="a_p">Silai (darzi ko)</label><input id="a_p" type="number" min="0" value="${price}"></div>
+        <div><label for="a_d">Delivery</label><input id="a_d" type="number" min="0" value="${b.delivery_fee || (b.pickup ? (+CFG.PICKUP_DROP_FEE||0) : 0)}"></div>
+        <div><label for="a_f">KS fee</label><input id="a_f" type="number" min="0" value="${b.platform_fee || Math.round(price*0.1)}"></div>
+      </div>
+      <div class="muted small">Gahak dega: silai + delivery. KS fee darzi ki silai mein se aap ka hissa (darzi se hisaab).</div>
+      <label for="a_due">Darzi delivery ki tareekh</label><input id="a_due" type="date" value="${new Date(Date.now()+7*864e5).toISOString().slice(0,10)}" ${b.order_id?'disabled':''}>
+      <div class="grid2">
+        <div><label for="a_rp">Pick-up rider</label><select id="a_rp">${rOpt(b.rider_pickup)}</select></div>
+        <div><label for="a_rd">Drop rider</label><select id="a_rd">${rOpt(b.rider_drop)}</select></div>
+      </div>
+      ${!riders.length?'<div class="banner warn small">Koi approved rider nahi — Riders tab dekhein.</div>':''}
+      <label for="a_n">Admin note</label><input id="a_n" maxlength="300" value="${esc(b.admin_notes||'')}">
+      <div class="actions"><button class="btn grow">Save — darzi ko bhej dein</button><button type="button" class="btn ghost" onclick="closeSheet()">Wapas</button></div>
+    </form>`);
+  $('#af').onsubmit = e=>{ e.preventDefault();
+    const shop = b.order_id ? null : ($('#a_s').value || null);
+    if (!b.order_id && !shop && !confirm('Darzi nahi chuna — sirf qeemat/rider save karein?')) return;
+    bUpd({ p_id:b.id, p_shop:shop, p_stitch_price:parseInt($('#a_p').value||'0',10), p_delivery_fee:parseInt($('#a_d').value||'0',10),
+           p_platform_fee:parseInt($('#a_f').value||'0',10), p_rider_pickup:$('#a_rp').value||null, p_rider_drop:$('#a_rd').value||null,
+           p_due: b.order_id ? null : ($('#a_due').value||null), p_admin_notes:$('#a_n').value.trim()||null },
+         shop ? 'Darzi ke Darzi Khata mein order pahunch gaya' : 'Save ho gaya');
+  };
+}
+
+function statusSheet(b){
+  const steps = ['new','confirmed','pickup','at_tailor','stitching','ready','out_for_delivery','delivered','cancelled'];
+  sheet(`<h2>${esc(b.code)} — status</h2>
+    <p class="muted small">Aam tor par status khud badalta hai (rider aur darzi ke button se). Yahan sirf zaroorat par badlein.</p>
+    <div class="chips" style="flex-wrap:wrap">${steps.map(s=>`<button class="chip ${b.status===s?'on':''}" data-s="${s}">${BST[s][0]}</button>`).join('')}</div>
+    <button class="btn ghost block" style="margin-top:10px" onclick="closeSheet()">Wapas</button>`);
+  document.querySelectorAll('[data-s]').forEach(x=>x.onclick=()=>{
+    if (x.dataset.s==='cancelled' && !confirm(b.code+' cancel karein?')) return;
+    bUpd({ p_id:b.id, p_status:x.dataset.s }, 'Status: '+BST[x.dataset.s][0]);
+  });
+}
+
+function bMsgSheet(b){
+  const link = `https://kaprasilai.pk/order/?track&code=${encodeURIComponent(b.code)}`;
+  const T = {
+    'Order confirm + qeemat': `Assalam o Alaikum ${b.cust_name},\nKapraSilai order ${b.code} (${b.item} x ${b.qty}) confirm hai.\nQeemat: silai ${rs(b.stitch_price||0)} + pick & drop ${rs(b.delivery_fee)} = ${rs(total(b))} (kapra milne par cash).\n${b.pickup?'Rider jald kapra lene aayega'+(b.naap_mode==='sample'?' — sample suit bhi tayyar rakhein':'')+'.':''}\nTrack: ${link}\n— KapraSilai`,
+    'Suit tayyar': `Assalam o Alaikum ${b.cust_name},\nAap ka order ${b.code} tayyar hai! ${b.pickup?'Rider jald ghar pahunchayega.':'Aap darzi se le sakte hain.'} Kul: ${rs(total(b))}.\n— KapraSilai`,
+    'Shukriya (delivered)': `Assalam o Alaikum ${b.cust_name},\nOrder ${b.code} aap tak pahunch gaya. KapraSilai par bharosa karne ka shukriya! Koi shikayat ya mashwara ho to isi number par batayein.\nAgla order: https://kaprasilai.pk/order/\n— KapraSilai`,
+    'Rabta nahi ho saka': `Assalam o Alaikum ${b.cust_name},\nAap ke KapraSilai order ${b.code} ke liye call ki thi. Meharbani farma kar waqt bata dein kab baat ho sakti hai.\n— KapraSilai`
+  };
+  sheet(`<h2>${esc(b.code)} — gahak ko message</h2>
+    ${Object.entries(T).map(([k,v])=>`<a class="btn wa block" style="display:block;text-decoration:none;margin:8px 0;text-align:center" href="https://wa.me/${waNum(b.cust_phone)}?text=${encodeURIComponent(v)}" target="_blank" rel="noopener">${k}</a>`).join('')}
+    <button class="btn ghost block" onclick="closeSheet()">Band</button>`);
+}
+
+/* ---------- RIDERS ---------- */
+function renderRiders(){
+  let list = A.riders;
+  const q = A.q.toLowerCase();
+  if (q) list = list.filter(r=>[r.name,r.phone,r.cnic,r.area,r.bike_no].join(' ').toLowerCase().includes(q));
+  $('#body').innerHTML = `
+    <div class="row small" style="margin:6px 0"><span class="grow muted">Rider app / registration:</span><a class="link" href="/rider/" target="_blank">kaprasilai.pk/rider</a></div>
+    ${searchBox('Naam, phone, CNIC, bike')}
+    ${list.length ? list.map(r=>{ const [t,c]=ST[r.status]||[r.status,'']; return `<div class="card">
+      <div class="row"><div class="grow title">${esc(r.name)}</div><span class="pill ${c}">${t}</span></div>
+      <div class="kv">
+        <span>Phone</span><span><a class="link" href="tel:${esc(r.phone)}">${esc(r.phone)}</a> · <a class="link" href="https://wa.me/${waNum(r.phone)}" target="_blank" rel="noopener">WA</a></span>
+        <span>CNIC</span><b class="num">${esc(r.cnic||'—')}</b>
+        <span>Bike</span><span>${esc(r.bike_no||'—')} · ${esc(r.area||'')}</span>
+        <span>Kaam</span><span class="num">${r.active_jobs} chal rahe · ${r.done_jobs} delivered</span>
+      </div>
+      <div class="actions">
+        ${r.status!=='approved'?`<button class="btn sm" data-ract="approved" data-id="${r.id}">Approve</button>`:''}
+        ${r.status!=='blocked'?`<button class="btn sm danger" data-ract="blocked" data-id="${r.id}">Block</button>`:''}
+      </div></div>`; }).join('') : '<div class="empty">Abhi koi rider nahi. Rider ko kaprasilai.pk/rider ka link bhejein.</div>'}`;
+  bindSearch(renderRiders);
+  document.querySelectorAll('[data-ract]').forEach(b=>b.onclick=async()=>{
+    const r = A.riders.find(x=>x.id===b.dataset.id);
+    if (!confirm(r.name+' ko '+(b.dataset.ract==='approved'?'approve':'block')+' karein?'+(b.dataset.ract==='approved'?' CNIC khud check kar li?':''))) return;
+    const res = await sb.rpc('admin_update_rider', { p_id:r.id, p_status:b.dataset.ract });
+    if (res.error) return toast(res.error.message);
+    toast('Ho gaya'); boot();
+  });
 }
 
 function card(s){

@@ -7,10 +7,19 @@ window.KS_CONFIG = {
   ADMIN_WHATSAPP: "923235449591", // darzi fees / madad ke liye is number par raabta karega
 
   // Fees (Rs). REGISTRATION_FEE 0 = registration fees nahi li jayegi.
-  REGISTRATION_FEE: 0,
+  REGISTRATION_FEE: 500,
   // Registration free hai; fees ka banner tab aaye jab darzi itne order likh le:
   FEE_AFTER_ORDERS: 1,
   // Darzi yahan fees bhejega. Misaal:
   // { method: "JazzCash", number: "03XXXXXXXXX", title: "Account holder ka naam" }
-  PAYMENT_ACCOUNTS: []
+  PAYMENT_ACCOUNTS: [
+    { method: "Easypaisa", number: "0323-5449591", title: "Faheem ur Rahman" }
+  ],
+  // Gahak booking (kaprasilai.pk/order): andaze ki qeemat (Rs) — asal qeemat admin confirm karta hai
+  PICKUP_DROP_FEE: 200,   // rider kapra le jaye aur silne ke baad ghar de (dono taraf)
+  PRICE_FROM: {
+    "Shalwar Kameez": 1200, "Kurta": 900, "Waistcoat": 1500, "Pant Shirt": 1500,
+    "Ladies Suit": 1200, "Bachon ka Suit": 700, "Shirwani": 6000, "Coat": 4500, "Alteration": 200
+  },
+  SERVICE_AREAS: ["Layyah Shehar"]
 };

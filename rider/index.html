@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>KapraSilai Rider</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="icon" href="../darzi/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../darzi/apple-touch-icon.png">
+<link rel="stylesheet" href="../darzi/style.css">
+<style>
+  header.top{background:#1d4ed8}
+  .job{border-left:5px solid var(--blue)}
+  .job.drop{border-left-color:var(--brand)}
+  .job.wait{border-left-color:var(--line);opacity:.75}
+  .big{font-size:17px;padding:14px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="../darzi/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const CFG = window.KS_CONFIG || {};
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rs = n => 'Rs ' + Number(n||0).toLocaleString('en-PK');
+const digits = s => String(s||'').replace(/\D/g,'');
+const normPhone = p => { let d=digits(p); if(d.startsWith('92')&&d.length===12) d='0'+d.slice(2); if(d.length===10&&d.startsWith('3')) d='0'+d; return d; };
+const waNum = p => { const d=normPhone(p); return d.startsWith('0') ? '92'+d.slice(1) : d; };
+const fmtCnic = v => { const d=digits(v).slice(0,13); return d.length>12 ? d.slice(0,5)+'-'+d.slice(5,12)+'-'+d.slice(12) : d.length>5 ? d.slice(0,5)+'-'+d.slice(5) : d; };
+const maps = a => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a + ', Layyah');
+let toastT; function toast(m){ let t=$('#toast'); if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t);} t.textContent=m; t.classList.remove('hidden'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.add('hidden'),2800); }
+const adminWA = t => CFG.ADMIN_WHATSAPP ? `https://wa.me/${CFG.ADMIN_WHATSAPP}?text=${encodeURIComponent(t)}` : '#';
+if (!CFG.SUPABASE_URL || !window.supabase){ document.getElementById('app').innerHTML='<div class="auth"><div class="banner bad">Internet / config ka masla.</div></div>'; throw new Error('cfg'); }
+const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ storageKey:'ks-rider-auth' } });
+const emailOf = p => 'r' + normPhone(p) + '@rider.kaprasilai.pk';
+let mode = 'login', me = null;
+
+async function boot(){
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return renderLogin();
+  const r = await sb.from('riders').select('*').maybeSingle();
+  if (r.error) return renderLogin(r.error.message);
+  me = r.data;
+  if (!me) return renderRegister();
+  if (me.status !== 'approved') return renderWaiting();
+  renderJobs();
+}
+
+function renderLogin(err){
+  const su = mode==='signup';
+  $('#app').innerHTML = `<div class="auth">
+    <img class="logo" src="../darzi/icon.svg" alt="">
+    <h2 class="center" style="margin:6px 0 2px">KapraSilai Rider</h2>
+    <p class="center muted" style="margin:0 0 14px">Kapra uthayein, pohanchayein, kamayein</p>
+    <div class="chips"><button class="chip ${su?'':'on'}" data-m="login">Login</button><button class="chip ${su?'on':''}" data-m="signup">Naya Rider</button></div>
+    <form id="lf" class="card">
+      <label for="l_p">Mobile number</label><input id="l_p" required inputmode="tel" placeholder="03XXXXXXXXX" autocomplete="username">
+      <label for="l_pin">${su?'Naya PIN (6 hindse) — yaad rakhein':'PIN (6 hindse)'}</label><input id="l_pin" required type="password" inputmode="numeric" maxlength="6" autocomplete="${su?'new-password':'current-password'}">
+      ${err?`<div class="banner bad">${esc(err)}</div>`:''}
+      <button class="btn block" style="margin-top:14px;background:var(--blue)">${su?'Aage — registration':'Login'}</button>
+    </form></div>`;
+  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ mode=b.dataset.m; renderLogin(); });
+  $('#lf').onsubmit = async e => { e.preventDefault();
+    const p=$('#l_p').value, pin=$('#l_pin').value.trim();
+    if (!/^03\d{9}$/.test(normPhone(p))) return renderLogin('Number 03XXXXXXXXX jaisa likhein');
+    if (!/^\d{6}$/.test(pin)) return renderLogin('PIN 6 hindson ka');
+    const r = su ? await sb.auth.signUp({ email:emailOf(p), password:pin }) : await sb.auth.signInWithPassword({ email:emailOf(p), password:pin });
+    if (r.error) return renderLogin(/Invalid/.test(r.error.message)?'Number ya PIN ghalat':/registered|exists/i.test(r.error.message)?'Yeh number pehle se register hai — Login karein':r.error.message);
+    boot(); };
+}
+
+async function renderRegister(err){
+  const { data } = await sb.auth.getSession();
+  const phone = (/^r(\d+)@/.exec(data.session.user.email)||[])[1] || '';
+  $('#app').innerHTML = `<div class="auth"><h2>Rider registration</h2>
+    <p class="muted small">Login number: <b>${esc(phone)}</b></p>
+    <form id="rf" class="card">
+      <label for="r_n">Poora naam (CNIC wala)</label><input id="r_n" required maxlength="60">
+      <label for="r_c">CNIC number</label><input id="r_c" required inputmode="numeric" maxlength="15" placeholder="12345-1234567-1">
+      <div class="grid2">
+        <div><label for="r_b">Bike number</label><input id="r_b" maxlength="20" placeholder="LYH-1234"></div>
+        <div><label for="r_a">Ilaqa</label><input id="r_a" maxlength="60" value="Layyah"></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink);margin-top:12px"><input type="checkbox" required style="width:22px;min-height:22px"><span class="small">Maloomat sahi hai. KapraSilai verification ke liye raabta kar sakta hai.</span></label>
+      ${err?`<div class="banner bad">${esc(err)}</div>`:''}
+      <button class="btn block" style="margin-top:14px;background:var(--blue)">Registration bhejein</button>
+    </form><button class="btn ghost block" id="lo">Logout</button></div>`;
+  const c=$('#r_c'); c.oninput=()=>{ c.value=fmtCnic(c.value); };
+  $('#lo').onclick = async()=>{ await sb.auth.signOut(); boot(); };
+  $('#rf').onsubmit = async e => { e.preventDefault();
+    const cnic = fmtCnic(c.value);
+    if (!/^\d{5}-\d{7}-\d$/.test(cnic)) return renderRegister('CNIC 13 hindson ka: 12345-1234567-1');
+    const r = await sb.from('riders').insert({ id:data.session.user.id, name:$('#r_n').value.trim(), phone, cnic, bike_no:$('#r_b').value.trim()||null, area:$('#r_a').value.trim()||null });
+    if (r.error) return renderRegister(/cnic_uniq/.test(r.error.message)?'Yeh CNIC pehle se register hai':/phone_uniq/.test(r.error.message)?'Yeh number pehle se register hai':r.error.message);
+    boot(); };
+}
+
+function renderWaiting(){
+  const blocked = me.status==='blocked';
+  $('#app').innerHTML = `<div class="auth center"><img class="logo" src="../darzi/icon.svg" alt="">
+    <h2>${blocked?'Account band hai':'Registration mil gayi ✓'}</h2>
+    <p class="muted">${blocked?'Raabta karein.':'KapraSilai team aap ki CNIC check kar ke approve karegi. Approve hote hi yahan kaam nazar aayega.'}</p>
+    <a class="btn wa block" style="display:block;text-decoration:none;margin:12px 0" target="_blank" rel="noopener" href="${adminWA('Rider registration: '+me.name+' ('+me.phone+')')}">WhatsApp par raabta</a>
+    <button class="btn ghost block" id="rf">Dobara check karein</button>
+    <button class="btn ghost block" style="margin-top:8px" id="lo">Logout</button></div>`;
+  $('#rf').onclick = boot; $('#lo').onclick = async()=>{ await sb.auth.signOut(); boot(); };
+}
+
+const STEP = {
+  confirmed:        ['picked_from_customer','Gahak se kapra utha liya'],
+  pickup:           ['given_to_tailor','Darzi ko de diya'],
+  ready:            ['picked_from_tailor','Darzi se tayyar suit utha liya'],
+  out_for_delivery: ['delivered','Gahak ko de diya']
+};
+
+async function renderJobs(){
+  $('#app').innerHTML = `<header class="top"><h1>${esc(me.name)}<div class="sub">KapraSilai Rider</div></h1><button class="btn sm ghost" style="color:#fff;border-color:#93c5fd" id="rf">Refresh</button></header>
+    <div class="wrap" id="main"><div class="empty">Load ho raha hai…</div></div>`;
+  $('#rf').onclick = renderJobs;
+  const r = await sb.rpc('rider_jobs');
+  if (r.error){ $('#main').innerHTML = `<div class="banner bad">${esc(r.error.message)}</div>`; return; }
+  const jobs = r.data || [];
+  const now = jobs.filter(j=>j.job!=='wait'), wait = jobs.filter(j=>j.job==='wait');
+  $('#main').innerHTML = `
+    <h3 class="sec">Abhi karne wale kaam (${now.length})</h3>
+    ${now.length ? now.map(card).join('') : '<div class="empty">Abhi koi kaam nahi. Naya kaam aate hi yahan nazar aayega.</div>'}
+    ${wait.length ? `<h3 class="sec">Silai ho rahi hai (${wait.length})</h3>${wait.map(card).join('')}` : ''}
+    <button class="btn ghost block" style="margin-top:20px" id="lo">Logout</button>`;
+  $('#lo').onclick = async()=>{ await sb.auth.signOut(); boot(); };
+  document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>doStep(jobs.find(j=>j.id===b.dataset.id), b.dataset.step));
+}
+
+function card(j){
+  const toCust = j.job==='drop' ? true : j.status==='confirmed';
+  const st = STEP[j.status];
+  const custBlock = `<div class="small" style="margin-top:6px"><b>Gahak:</b> ${esc(j.cust_name)} · <a href="tel:${esc(j.cust_phone)}">${esc(j.cust_phone)}</a><br>${esc(j.address)}${j.area?', '+esc(j.area):''}</div>
+    <div class="actions"><a class="btn sm ghost" href="${maps(j.address+(j.area?', '+j.area:''))}" target="_blank" rel="noopener">📍 Naqsha</a>
+    <a class="btn sm wa" style="text-decoration:none" href="https://wa.me/${waNum(j.cust_phone)}" target="_blank" rel="noopener">WhatsApp</a></div>`;
+  const shopBlock = j.shop_name ? `<div class="small" style="margin-top:6px"><b>Darzi:</b> ${esc(j.shop_name)} · <a href="tel:${esc(j.shop_phone)}">${esc(j.shop_phone)}</a><br>${esc(j.shop_address||'')}</div>
+    <div class="actions"><a class="btn sm ghost" href="${maps(j.shop_address||j.shop_name)}" target="_blank" rel="noopener">📍 Darzi ka naqsha</a></div>` : '';
+  return `<div class="card job ${j.job}">
+    <div class="row"><b class="grow">${esc(j.code)} · ${esc(j.item)} × ${j.qty}</b><span class="pill ${j.job==='drop'?'s-ready':'s-cutting'}">${j.job==='pickup'?'Pick-up':j.job==='drop'?'Delivery':'Intezar'}</span></div>
+    ${j.job==='pickup' && j.naap_mode==='sample' ? '<div class="banner warn small">Gahak se sample (purana) suit bhi lein</div>' : ''}
+    ${toCust ? custBlock + shopBlock : shopBlock + custBlock}
+    ${j.notes?`<div class="muted small" style="margin-top:6px">${esc(j.notes)}</div>`:''}
+    ${j.job==='drop' ? `<div class="row" style="margin-top:8px"><span class="grow">Gahak se lena hai:</span><b class="num" style="font-size:18px">${rs(j.collect)}</b></div>` : ''}
+    ${st && j.job!=='wait' ? `<button class="btn block big" style="margin-top:10px;${j.job==='pickup'?'background:var(--blue)':''}" data-step="${st[0]}" data-id="${j.id}">✓ ${st[1]}</button>` : ''}
+  </div>`;
+}
+
+async function doStep(j, step){
+  let cash = 0;
+  if (step==='delivered'){
+    const v = prompt(`Gahak se kitne paise liye? (lena tha ${j.collect})`, String(j.collect));
+    if (v===null) return; cash = Math.max(0, parseInt(digits(v)||'0',10));
+  } else if (!confirm(STEP[j.status][1] + '?')) return;
+  const r = await sb.rpc('rider_step', { p_id:j.id, p_step:step, p_cash:cash });
+  if (r.error) return toast(r.error.message);
+  toast('Ho gaya ✓'); renderJobs();
+}
+
+boot();
+</script>
+</body>
+</html>

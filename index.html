@@ -45,6 +45,9 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between pb-16 md:pb-0">
+  <a href="/order/" style="display:block;background:#b45309;color:#fff;text-align:center;padding:11px 12px;font-weight:800;font-size:16px;text-decoration:none">
+    🧵 Ghar baithe silai — Order dein (Layyah) · Rider kapra le jayega →
+  </a>
   <a href="/darzi/" style="display:block;background:#065f46;color:#fff;text-align:center;padding:10px 12px;font-weight:700;font-size:15px;text-decoration:none">
     🧵 Darzi bhai! Apni dukaan ka hisaab mobile par — <u>Darzi Khata FREE register karein</u> →
   </a>
@@ -1127,5 +1130,21 @@
     renderOrders();
     renderAdmin();
   </script>
+<script>
+/* Asli system se jor: demo booking ki jagah asli order page (kaprasilai.pk/order) */
+(function(){
+  var go = function(){ location.href = '/order/'; };
+  window.quickBook = go; window.openBookingModal = go; window.bookFromStudio = go; window.confirmBooking = go;
+  var st = document.createElement('style');
+  st.textContent = '#sec-tailors{display:none!important}';
+  document.head.appendChild(st);
+  document.querySelectorAll('#sec-notifications h3').forEach(function(h){
+    if (/20% OFF/.test(h.textContent)) {
+      h.textContent = 'Layyah mein ghar baithe silai — Pick & Drop sirf Rs 200';
+      var p = h.parentElement.querySelector('p'); if (p) p.innerHTML = 'Order: <a href="/order/" style="color:#fcd34d;font-weight:700">kaprasilai.pk/order</a>';
+    }
+  });
+})();
+</script>
 </body>
 </html>

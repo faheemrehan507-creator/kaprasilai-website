@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Silai Order — KapraSilai.pk (Layyah)</title>
+<meta name="description" content="Ghar baithe silai: rider kapra le jayega, Layyah ke verified darzi silenge, ghar wapas pahunchayenge.">
+<meta name="theme-color" content="#065f46">
+<link rel="icon" href="../darzi/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../darzi/apple-touch-icon.png">
+<link rel="stylesheet" href="../darzi/style.css">
+<style>
+  .hero{background:linear-gradient(135deg,#064e3b,#047857);color:#fff;padding:22px 18px 26px}
+  .hero h1{margin:0 0 6px;font-size:24px;line-height:1.25}
+  .hero p{margin:0;opacity:.9}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;font-size:12px;text-align:center}
+  .steps div{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 4px}
+  .steps b{display:block;font-size:20px}
+  .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+  .opt input{width:20px;min-height:20px;margin-top:2px}
+  .total{display:flex;justify-content:space-between;font-weight:700;font-size:18px}
+  .tl{list-style:none;padding:0;margin:10px 0 0}
+  .tl li{position:relative;padding:0 0 14px 28px;color:var(--muted)}
+  .tl li:before{content:"";position:absolute;left:6px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--line)}
+  .tl li.done{color:var(--ink)} .tl li.done:before{background:var(--brand)}
+  .tl li.now{color:var(--brand);font-weight:700} .tl li.now:before{background:#fbbf24;box-shadow:0 0 0 4px var(--gold-soft)}
+  .code{font-size:30px;font-weight:800;letter-spacing:.04em;color:var(--brand)}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="wrap" style="padding-bottom:0">
+    <div class="small" style="opacity:.8">KapraSilai.pk · Layyah</div>
+    <h1>Ghar baithe silai karwayein</h1>
+    <p>Rider aap ka kapra le jayega, verified darzi silega, aur ghar wapas de jayega.</p>
+    <div class="steps"><div><b>📦</b>Rider kapra le jaye</div><div><b>🧵</b>Darzi sile</div><div><b>🏠</b>Ghar delivery</div></div>
+  </div>
+</div>
+<div class="wrap" id="app"></div>
+
+<script src="../darzi/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const CFG = window.KS_CONFIG || {};
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rs = n => 'Rs ' + Number(n||0).toLocaleString('en-PK');
+const digits = s => String(s||'').replace(/\D/g,'');
+const normPhone = p => { let d=digits(p); if(d.startsWith('92')&&d.length===12) d='0'+d.slice(2); if(d.length===10&&d.startsWith('3')) d='0'+d; return d; };
+const fmtDT = iso => iso ? new Date(iso).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
+const sb = (CFG.SUPABASE_URL && window.supabase) ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{persistSession:false}}) : null;
+const PRICES = CFG.PRICE_FROM || {};
+const ITEMS = Object.keys(PRICES).length ? Object.keys(PRICES) : ['Shalwar Kameez','Kurta','Ladies Suit'];
+const FEE = +CFG.PICKUP_DROP_FEE || 0;
+const NAAP = [['lambai','Lambai'],['chaati','Chaati'],['kamar','Kamar'],['daman','Daman'],['bazu','Bazu'],['teera','Teera'],['gala','Gala'],['shalwar','Shalwar Lambai'],['paincha','Paincha']];
+const FLOW = [
+  ['new','Order mil gaya — confirm ho raha hai'],
+  ['confirmed','Confirm — rider kapra lene aayega'],
+  ['pickup','Rider ne kapra utha liya'],
+  ['at_tailor','Kapra darzi ke paas'],
+  ['stitching','Silai ho rahi hai'],
+  ['ready','Tayyar — jald ghar pahunchega'],
+  ['out_for_delivery','Rider raste mein hai'],
+  ['delivered','Aap ko mil gaya ✓']
+];
+const MY_KEY = 'ks_my_bookings';
+const myList = () => { try { return JSON.parse(localStorage.getItem(MY_KEY)) || []; } catch(e){ return []; } };
+let tab = /[?&]track/.test(location.search) ? 'track' : 'order';
+let shops = [];
+
+function waAdmin(t){ return CFG.ADMIN_WHATSAPP ? `https://wa.me/${CFG.ADMIN_WHATSAPP}?text=${encodeURIComponent(t)}` : '#'; }
+
+function shell(inner){
+  $('#app').innerHTML = `
+    <div class="chips" style="margin:14px 0 6px">
+      <button class="chip ${tab==='order'?'on':''}" data-t="order">Naya order</button>
+      <button class="chip ${tab==='track'?'on':''}" data-t="track">Order track karein</button>
+    </div>${inner}
+    <p class="center small muted" style="margin-top:24px">Darzi hain? <a href="../darzi/" style="color:var(--brand);font-weight:600">Darzi Khata par FREE register karein</a><br>
+    Sawal? <a href="${waAdmin('KapraSilai silai order ke baare mein sawal')}" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600">WhatsApp karein</a></p>`;
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ tab=b.dataset.t; render(); });
+}
+
+function render(err, keep){
+  if (!sb) return shell('<div class="banner bad">Abhi system band hai — WhatsApp par order dein.</div>');
+  if (tab==='track') return renderTrack();
+  const v = keep || {};
+  shell(`
+  <form id="bf">
+    <h3 class="sec">1. Kya silwana hai</h3>
+    <div class="grid2">
+      <div><label for="b_item">Kapra</label><select id="b_item">${ITEMS.map(i=>`<option ${v.item===i?'selected':''}>${esc(i)}</option>`).join('')}</select></div>
+      <div><label for="b_qty">Kitne suit</label><input id="b_qty" type="number" min="1" max="50" value="${v.qty||1}" inputmode="numeric"></div>
+    </div>
+    <label for="b_notes">Design / tafseel (collar, cuff, jaib, lace…)</label>
+    <textarea id="b_notes" rows="2" maxlength="500" placeholder="Misaal: ban collar, 2 jaib, kurta length lambi">${esc(v.notes||'')}</textarea>
+
+    <h3 class="sec">2. Naap kaise denge</h3>
+    <label class="opt"><input type="radio" name="nm" value="sample" ${(v.nm||'sample')==='sample'?'checked':''}><span><b>Purana suit (sample) rider ko de dunga</b><br><span class="muted small">Sab se aasaan — darzi usi naap par silega</span></span></label>
+    <label class="opt"><input type="radio" name="nm" value="form" ${v.nm==='form'?'checked':''}><span><b>Naap khud likhunga</b><br><span class="muted small">Inch mein</span></span></label>
+    <label class="opt"><input type="radio" name="nm" value="visit" ${v.nm==='visit'?'checked':''}><span><b>Ghar aa kar naap lein</b></span></label>
+    <div id="naapBox" class="grid3 hidden">${NAAP.map(([k,l])=>`<div><label for="n_${k}">${l}</label><input id="n_${k}" inputmode="decimal" maxlength="8"></div>`).join('')}</div>
+
+    <h3 class="sec">3. Darzi</h3>
+    <select id="b_shop" aria-label="Darzi"><option value="">KapraSilai behtareen darzi chun le (recommended)</option>
+      ${shops.map(s=>`<option value="${s.id}">${esc(s.shop_name)}${s.specialties?' — '+esc(s.specialties):''}</option>`).join('')}</select>
+
+    <h3 class="sec">4. Aap ki maloomat</h3>
+    <div class="grid2">
+      <div><label for="b_name">Naam</label><input id="b_name" required maxlength="60" value="${esc(v.name||'')}"></div>
+      <div><label for="b_phone">Mobile (WhatsApp)</label><input id="b_phone" required inputmode="tel" placeholder="03001234567" value="${esc(v.phone||'')}"></div>
+    </div>
+    <label for="b_addr">Ghar ka poora pata</label><textarea id="b_addr" required rows="2" maxlength="300" placeholder="Makaan #, gali, mohalla, nishani">${esc(v.addr||'')}</textarea>
+    <label for="b_area">Ilaqa</label><input id="b_area" maxlength="60" placeholder="Misaal: Model Town, Layyah" value="${esc(v.area||'')}">
+    <label class="opt" style="margin-top:12px"><input type="checkbox" id="b_pick" ${v.pick===false?'':'checked'}><span><b>Rider pick & drop</b> — ${rs(FEE)}<br><span class="muted small">Na chunein to kapra khud darzi tak pohanchana hoga</span></span></label>
+
+    <div class="card" style="margin-top:14px">
+      <div class="row small muted"><span class="grow">Silai (andaza)</span><span id="t_st" class="num"></span></div>
+      <div class="row small muted"><span class="grow">Pick & drop</span><span id="t_pd" class="num"></span></div>
+      <div class="total" style="margin-top:6px"><span>Andazan kul</span><span id="t_all" class="num"></span></div>
+      <div class="muted small" style="margin-top:6px">Asal qeemat hum call/WhatsApp par confirm karenge. Paise kapra milne par (cash).</div>
+    </div>
+    ${err ? `<div class="banner bad">${esc(err)}</div>` : ''}
+    <button class="btn block" style="margin-top:14px;font-size:17px">Order dein</button>
+    <p class="muted small center">Abhi sirf Layyah shehar mein.</p>
+  </form>`);
+  const calc = () => {
+    const q = Math.max(1, parseInt($('#b_qty').value||'1',10)); const p = (PRICES[$('#b_item').value]||0)*q; const f = $('#b_pick').checked ? FEE : 0;
+    $('#t_st').textContent = p ? rs(p)+' se' : '—'; $('#t_pd').textContent = rs(f); $('#t_all').textContent = rs(p+f)+(p?' se':'');
+  };
+  const naapSync = () => $('#naapBox').classList.toggle('hidden', document.querySelector('[name=nm]:checked').value!=='form');
+  ['b_item','b_qty','b_pick'].forEach(id=>$('#'+id).addEventListener('input',calc)); $('#b_item').onchange=calc; $('#b_pick').onchange=calc;
+  document.querySelectorAll('[name=nm]').forEach(r=>r.onchange=naapSync);
+  calc(); naapSync();
+  $('#bf').onsubmit = async e => {
+    e.preventDefault(); const btn = e.target.querySelector('button.btn'); btn.disabled = true; btn.textContent = 'Bhej rahe hain…';
+    const keepV = { item:$('#b_item').value, qty:$('#b_qty').value, notes:$('#b_notes').value, nm:document.querySelector('[name=nm]:checked').value,
+                    name:$('#b_name').value, phone:$('#b_phone').value, addr:$('#b_addr').value, area:$('#b_area').value, pick:$('#b_pick').checked };
+    try{
+      if (!/^03\d{9}$/.test(normPhone(keepV.phone))) throw new Error('Mobile 03XXXXXXXXX jaisa likhein');
+      const naap = {}; if (keepV.nm==='form') NAAP.forEach(([k])=>{ const x=$('#n_'+k).value.trim(); if(x) naap[k]=x; });
+      const { data, error } = await sb.rpc('create_booking', {
+        p_name:keepV.name, p_phone:normPhone(keepV.phone), p_address:keepV.addr, p_area:keepV.area, p_item:keepV.item,
+        p_qty:parseInt(keepV.qty||'1',10), p_naap:naap, p_naap_mode:keepV.nm, p_notes:keepV.notes, p_pickup:keepV.pick,
+        p_preferred_shop: $('#b_shop').value || null });
+      if (error) throw new Error(/Failed to fetch/i.test(error.message)?'Internet nahi chal raha — dobara koshish karein':error.message);
+      const list = myList(); list.unshift({code:data, phone:normPhone(keepV.phone), at:new Date().toISOString()}); localStorage.setItem(MY_KEY, JSON.stringify(list.slice(0,20)));
+      done(data, keepV);
+    }catch(x){ render(x.message, keepV); }
+  };
+}
+
+function done(code, v){
+  shell(`<div class="card center" style="margin-top:10px;padding:22px">
+    <div style="font-size:40px">✅</div>
+    <h2 style="margin:6px 0">Order mil gaya!</h2>
+    <div class="muted">Aap ka order code</div>
+    <div class="code">${esc(code)}</div>
+    <p>Hum jald aap ko <b>${esc(normPhone(v.phone))}</b> par call / WhatsApp kar ke qeemat aur rider ka waqt confirm karenge.</p>
+    <a class="btn wa block" style="display:block;text-decoration:none;margin-top:10px" target="_blank" rel="noopener"
+       href="${waAdmin('Assalam o Alaikum, mera KapraSilai order code '+code+' hai ('+v.item+' x '+v.qty+'). Naam: '+v.name)}">WhatsApp par confirm karein</a>
+    <button class="btn ghost block" style="margin-top:10px" id="tr">Order track karein</button>
+  </div>`);
+  $('#tr').onclick = ()=>{ tab='track'; renderTrack(code, v.phone); };
+}
+
+function renderTrack(code, phone, result, err){
+  const mine = myList();
+  shell(`
+  <form id="tf" class="card">
+    <label for="t_code">Order code</label><input id="t_code" required placeholder="KS-1001" value="${esc(code||'')}" style="text-transform:uppercase">
+    <label for="t_ph">Mobile number (jis se order diya)</label><input id="t_ph" required inputmode="tel" value="${esc(phone||'')}">
+    <button class="btn block" style="margin-top:12px">Dekhein</button>
+  </form>
+  ${mine.length ? `<div class="chips">${mine.map(m=>`<button class="chip" data-c="${esc(m.code)}" data-p="${esc(m.phone)}">${esc(m.code)}</button>`).join('')}</div>` : ''}
+  ${err ? `<div class="banner bad">${esc(err)}</div>` : ''}
+  ${result ? trackCard(result) : ''}`);
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>lookup(b.dataset.c, b.dataset.p));
+  $('#tf').onsubmit = e => { e.preventDefault(); lookup($('#t_code').value, $('#t_ph').value); };
+  if (code && phone && !result && !err) lookup(code, phone);
+}
+
+async function lookup(code, phone){
+  const { data, error } = await sb.rpc('track_booking', { p_code:String(code).trim(), p_phone:normPhone(phone) });
+  if (error) return renderTrack(code, phone, null, error.message);
+  if (!data || !data.length) return renderTrack(code, phone, null, 'Is code aur number se koi order nahi mila');
+  renderTrack(code, phone, data[0]);
+}
+
+function trackCard(b){
+  if (b.status==='cancelled') return `<div class="card"><b>${esc(b.code)}</b> — yeh order cancel ho gaya.</div>`;
+  const i = FLOW.findIndex(f=>f[0]===b.status);
+  return `<div class="card">
+    <div class="row"><b class="grow">${esc(b.code)} · ${esc(b.item)} × ${b.qty}</b></div>
+    <div class="muted small">${b.shop_name?'Darzi: '+esc(b.shop_name)+' · ':''}Update: ${fmtDT(b.updated_at)}</div>
+    ${b.stitch_price!=null ? `<div class="small" style="margin-top:4px">Qeemat: silai ${rs(b.stitch_price)} + delivery ${rs(b.delivery_fee)} = <b>${rs((b.stitch_price||0)+(b.delivery_fee||0))}</b></div>` : ''}
+    <ul class="tl">${FLOW.map((f,j)=>`<li class="${j<i?'done':j===i?'now':''}">${f[1]}</li>`).join('')}</ul>
+  </div>`;
+}
+
+(async()=>{
+  if (sb){ const r = await sb.rpc('public_shops'); shops = r.data || []; }
+  const m = /[?&]code=([^&]+)/.exec(location.search);
+  if (tab==='track' && m) { const l = myList().find(x=>x.code===decodeURIComponent(m[1])); return renderTrack(decodeURIComponent(m[1]), l?l.phone:''); }
+  render();
+})();
+</script>
+</body>
+</html>

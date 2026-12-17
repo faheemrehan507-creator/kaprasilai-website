@@ -374,13 +374,14 @@ function renderOrders(){
   bindOrderCards();
 }
 
+const isKS = o => /^KapraSilai KS-/.test(o.notes||'');
 function orderCard(o){
   const c = cust(o.customer_id), n = nextSt(o.status);
   const late = o.status!=='delivered' && o.due_date && o.due_date < today();
   return `<div class="card">
     <div class="row">
       <div class="grow">
-        <div class="title">#${o.order_no||'–'} · ${esc(c.name)}</div>
+        <div class="title">#${o.order_no||'–'} · ${esc(c.name)}${isKS(o)?' <span class="pill s-cutting">KapraSilai</span>':''}</div>
         <div class="muted">${esc(o.item)} × ${o.qty} · Delivery: <span class="${late?'late':''}">${fmtDate(o.due_date)}${late?' (late)':''}</span></div>
       </div>
       <span class="pill s-${o.status}">${stTitle(o.status)}</span>
