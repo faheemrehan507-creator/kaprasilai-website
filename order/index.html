@@ -1,50 +1,64 @@
 <!DOCTYPE html>
-<html lang="ur-Latn">
+<html lang="ur-Latn" data-app="order">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Silai Order — KapraSilai.pk (Multan)</title>
+<title>Kapra Silai Order: ghar baithe silai (Multan)</title>
 <meta name="description" content="Ghar baithe silai: rider kapra le jayega, Multan ke verified darzi silenge, ghar wapas pahunchayenge.">
-<meta name="theme-color" content="#065f46">
+<meta name="theme-color" content="#0d1a45">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Kapra Silai">
+<meta name="apple-mobile-web-app-title" content="Silai Order">
+<link rel="stylesheet" href="../lib/theme.css">
 <link rel="stylesheet" href="../darzi/style.css">
 <style>
-  .hero{background:linear-gradient(135deg,#064e3b,#047857);color:#fff;padding:22px 18px 26px}
-  .hero h1{margin:0 0 6px;font-size:24px;line-height:1.25}
-  .hero p{margin:0;opacity:.9}
-  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;font-size:12px;text-align:center}
-  .steps div{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 4px}
-  .steps b{display:block;font-size:20px}
-  .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
-  .opt input{width:20px;min-height:20px;margin-top:2px}
-  .total{display:flex;justify-content:space-between;font-weight:700;font-size:18px}
-  .tl{list-style:none;padding:0;margin:10px 0 0}
-  .tl li{position:relative;padding:0 0 14px 28px;color:var(--muted)}
-  .tl li:before{content:"";position:absolute;left:6px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--line)}
-  .tl li.done{color:var(--ink)} .tl li.done:before{background:var(--brand)}
-  .tl li.now{color:var(--brand);font-weight:700} .tl li.now:before{background:#fbbf24;box-shadow:0 0 0 4px var(--gold-soft)}
-  .code{font-size:30px;font-weight:800;letter-spacing:.04em;color:var(--brand)}
+  .hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(75% 95% at 78% 60%,#2a4db0,transparent),var(--lapis-deep)}
+  .hero:before{content:"";position:absolute;inset:0;background:url(../img/jaal.svg) center/84px;opacity:.18}
+  .hero .in{position:relative;max-width:600px;margin:auto;padding:14px 16px 0;display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:0 14px;align-items:end}
+  .hero .nam{grid-column:1/-1;display:flex;align-items:center;gap:10px;font:700 19px/1.1 var(--head)}
+  .hero .nam img{width:42px;height:42px}
+  .hero .ur{display:block;text-align:left;white-space:nowrap;font-size:clamp(25px,7.7vw,30px);line-height:1.95;color:var(--zari-lt)}
+  .hero h1{margin:0;font-size:25px;line-height:1.22}
+  .hero p{margin:8px 0 22px;font-size:16px;line-height:1.45;color:#d5ddf3}
+  .mehrab{display:block;width:100%;height:auto;margin-top:-30px}
+  @media(max-width:350px){.hero .in{grid-template-columns:minmax(0,1fr) 112px}}
+  @media(min-width:560px){.hero .in{grid-template-columns:minmax(0,1fr) 210px}.hero h1{font-size:32px}.hero .ur{font-size:38px}}
+  .kapre{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .kapre label{position:relative;margin:0;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center;font-size:15px;font-weight:600;line-height:1.25;color:var(--ink);cursor:pointer;transition:border-color .15s}
+  .kapre input{position:absolute;opacity:0;inset:0;min-height:0;margin:0;cursor:pointer}
+  .kapre .gar{display:block;margin:0 auto 4px} .kapre small{display:block;font-size:14px;font-weight:400;color:var(--muted)}
+  .kapre label:has(:checked){border-color:var(--zari);background:var(--lapis-soft);box-shadow:0 0 0 2px var(--zari)}
+  .kapre label:has(:focus-visible){outline:3px solid var(--lapis);outline-offset:3px}
+  .ginti{display:flex;align-items:center;gap:12px} .ginti .btn{width:50px;padding:0;font-size:24px} .ginti input{width:74px;text-align:center;font-weight:650;font-size:20px}
+  .opt{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:13px 14px;margin:0 0 10px;cursor:pointer;font-size:16px}
+  .opt input{width:22px;min-height:22px;margin-top:1px;flex:none} .opt b{font-weight:650}
+  .opt:has(:checked){border-color:var(--brand);background:var(--lapis-soft)}
+  .hisab{border:1.5px solid var(--zari);outline:1px solid var(--zari);outline-offset:3px;border-radius:6px;margin:22px 3px 0}
+  .total{display:flex;justify-content:space-between;font-weight:650;font-size:21px;border-top:2px dashed var(--zari);padding-top:9px;margin-top:9px}
+  .tl{list-style:none;padding:0;margin:18px 0 0}
+  .tl li{position:relative;padding:0 0 22px 42px;color:var(--muted)}
+  .tl li:last-child{padding-bottom:0}
+  .tl li:before{content:"";position:absolute;left:3px;top:1px;width:22px;height:22px;background:#cbd3d7;clip-path:polygon(50% 0,64.6% 14.6%,85.4% 14.6%,85.4% 35.4%,100% 50%,85.4% 64.6%,85.4% 85.4%,64.6% 85.4%,50% 100%,35.4% 85.4%,14.6% 85.4%,14.6% 64.6%,0 50%,14.6% 35.4%,14.6% 14.6%,35.4% 14.6%)}
+  .tl li:not(:last-child):after{content:"";position:absolute;left:13px;top:27px;bottom:3px;border-left:2.5px dashed #cbd3d7}
+  .tl li.done{color:var(--ink)} .tl li.done:before{background:var(--brand)} .tl li.done:after{border-color:var(--zari)!important}
+  .tl li.now{color:var(--brand);font-weight:650;font-size:18px} .tl li.now:before{background:var(--zari);width:30px;height:30px;left:-1px;top:-2px;animation:tim 2.2s ease-in-out infinite}
+  @keyframes tim{50%{transform:scale(.82) rotate(45deg)}}
+  .code{font-size:38px;font-weight:700;letter-spacing:.03em;color:var(--brand)}
+  .mera{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--zari);border-radius:12px;padding:11px 14px;margin-top:14px;cursor:pointer}
+  .mera .safar{margin:7px 0 0}
 </style>
 </head>
 <body>
-<div class="hero">
-  <div class="wrap" style="padding-bottom:0">
-    <div class="small" style="opacity:.8">KapraSilai.pk · Multan</div>
-    <h1>Ghar baithe silai karwayein</h1>
-    <p>Rider aap ka kapra le jayega, verified darzi silega, aur ghar wapas de jayega.</p>
-    <div class="steps"><div><b>📦</b>Rider kapra le jaye</div><div><b>🧵</b>Darzi sile</div><div><b>🏠</b>Ghar delivery</div></div>
-  </div>
-</div>
-<div class="wrap" id="app"></div>
+<div id="app"><div class="splash"><svg width="120" height="120" viewBox="0 0 64 64" aria-hidden="true"><polygon pathLength="1" points="32,2 41.18,9.83 53.21,10.79 54.17,22.82 62,32 54.17,41.18 53.21,53.21 41.18,54.17 32,62 22.82,54.17 10.79,53.21 9.83,41.18 2,32 9.83,22.82 10.79,10.79 22.82,9.83"/></svg><span class="ur" lang="ur">کپڑا سلائی</span></div></div>
 
 <script src="../darzi/config.js"></script>
 <script src="../lib/supabase.js"></script>
 <script>window.KS_APP = "order";</script>
+<script src="../lib/art.js"></script>
 <script src="../lib/apps.js"></script>
+<script src="../lib/studio.js"></script>
 <script>
 "use strict";
 const CFG = window.KS_CONFIG || {};
@@ -67,138 +81,188 @@ const FLOW = [
   ['stitching','Silai ho rahi hai'],
   ['ready','Tayyar — jald ghar pahunchega'],
   ['out_for_delivery','Rider raste mein hai'],
-  ['delivered','Aap ko mil gaya ✓']
+  ['delivered','Aap ko mil gaya']
 ];
-const MY_KEY = 'ks_my_bookings';
-const myList = () => { try { return JSON.parse(localStorage.getItem(MY_KEY)) || []; } catch(e){ return []; } };
-let tab = /[?&]track/.test(location.search) ? 'track' : 'order';
+const MY_KEY = 'ks_my_bookings', IC = KSArt.icon;
+const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch(e){ return d; } };
+const myList = () => store(MY_KEY, []);
+const Q = new URLSearchParams(location.search);
+let tab = Q.has('track') ? 'track' : 'order';
 let shops = [];
+// Adhoora form: tab badalne par bhi likha hua na jaye
+const me = store('ks_me', {});
+let draft = { item: ITEMS.includes(Q.get('item')) ? Q.get('item') : ITEMS[0], qty:1, nm:'sample', name:me.name, phone:me.phone, addr:me.addr, area:me.area, notes:Q.has('design') ? KSStudio.design() : '', naap:KSStudio.naap() };
 
 function waAdmin(t){ return CFG.ADMIN_WHATSAPP ? `https://wa.me/${CFG.ADMIN_WHATSAPP}?text=${encodeURIComponent(t)}` : '#'; }
 
-function shell(inner){
+function shell(inner, hero){
+  const t = (k, ic, l) => `<button data-t="${k}" class="${tab===k?'on':''}" ${tab===k?'aria-current="page"':''}>${IC(ic)}${l}</button>`;
   $('#app').innerHTML = `
-    <div class="chips" style="margin:14px 0 6px">
-      <button class="chip ${tab==='order'?'on':''}" data-t="order">Naya order</button>
-      <button class="chip ${tab==='track'?'on':''}" data-t="track">Order track karein</button>
-    </div>${inner}
-    ${KSApps.button('margin-top:20px')}
-    ${KSApps.links()}
-    <p class="center small muted" style="margin-top:16px">Sawal? <a href="${waAdmin('KapraSilai silai order ke baare mein sawal')}" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600">WhatsApp karein</a></p>`;
-  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ tab=b.dataset.t; render(); });
+    ${hero ? `<div class="hero"><div class="in"><div class="nam"><img src="icon.svg" alt="">Kapra Silai Order</div>
+      <div><span class="ur" lang="ur">گھر بیٹھے سلائی</span><h1>Kapra dein, suit lein</h1><p>Rider ghar se le jata hai, darzi silta hai, wapas ghar pohanchta hai.</p></div>
+      ${KSArt.frame('../img/khatoon-tall.webp', [360,420], '40 0 280 420', 'Kaam wala shalwar kameez')}</div></div><div class="kashi"></div>`
+    : `<header class="top"><img src="icon.svg" alt="" width="42" height="42"><h1>${tab==='track'?'Mera order':'Design studio'}<div class="sub">${tab==='track'?'<i class="live"></i>Khud taaza hota rehta hai':'Suit dekh kar chunein'}</div></h1></header><div class="kashi"></div>`}
+    <div class="wrap">${inner}</div>
+    <nav class="tabs"><div class="in">${t('order','receipt','Naya order')}${t('design','scissors','Design')}${t('track','map-pin','Track karein')}<a href="${waAdmin('KapraSilai silai order ke baare mein sawal')}" target="_blank" rel="noopener">${IC('brand-whatsapp')}Madad</a></div></nav>`;
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ tab=b.dataset.t; render(); scrollTo(0,0); });
 }
+const foot = () => KSApps.button('margin-top:26px') + KSApps.links();
 
-function render(err, keep){
-  if (!sb) return shell('<div class="banner bad">Abhi system band hai — WhatsApp par order dein.</div>');
-  if (tab==='track') return renderTrack();
-  const v = keep || {};
+function render(err){
+  if (tab==='design') return renderDesign();
+  if (!sb) return shell('<div class="banner bad">Abhi system band hai. WhatsApp par order dein.</div>', true);
+  if (tab==='track') { const m = myList()[0]; return m ? renderTrack(m.code, m.phone) : renderTrack(); }
+  const v = draft;
   shell(`
+  <div id="mera"></div>
   <form id="bf">
     <h3 class="sec">1. Kya silwana hai</h3>
-    <div class="grid2">
-      <div><label for="b_item">Kapra</label><select id="b_item">${ITEMS.map(i=>`<option ${v.item===i?'selected':''}>${esc(i)}</option>`).join('')}</select></div>
-      <div><label for="b_qty">Kitne suit</label><input id="b_qty" type="number" min="1" max="50" value="${v.qty||1}" inputmode="numeric"></div>
-    </div>
-    <label for="b_notes">Design / tafseel (collar, cuff, jaib, lace…)</label>
-    <textarea id="b_notes" rows="2" maxlength="500" placeholder="Misaal: ban collar, 2 jaib, kurta length lambi">${esc(v.notes||'')}</textarea>
+    <div class="kapre" role="radiogroup" aria-label="Kapra">${ITEMS.map(i=>`<label><input type="radio" name="item" value="${esc(i)}" ${v.item===i?'checked':''}>${KSArt.item(i)}${esc(i)}${PRICES[i]?`<small class="num">${rs(PRICES[i])} se</small>`:''}</label>`).join('')}</div>
+    <div class="row" style="margin-top:16px"><label for="b_qty" class="grow" style="margin:0;font-size:17px;color:var(--ink)">Kitne suit</label>
+      <div class="ginti"><button type="button" class="btn ghost" data-q="-1" aria-label="Aik kam">−</button><input id="b_qty" type="number" min="1" max="50" value="${v.qty||1}" inputmode="numeric"><button type="button" class="btn ghost" data-q="1" aria-label="Aik zyada">+</button></div></div>
+    <label for="b_notes">Design / tafseel (gala, bazu, jaib, lace)</label>
+    <textarea id="b_notes" rows="3" maxlength="500" placeholder="Misaal: ban gala, 2 jaib, kurta lamba">${esc(v.notes||'')}</textarea>
+    <button type="button" class="btn ghost block" id="toD" style="margin-top:8px">${IC('scissors')}Design tasveer se chunein</button>
 
     <h3 class="sec">2. Naap kaise denge</h3>
-    <label class="opt"><input type="radio" name="nm" value="sample" ${(v.nm||'sample')==='sample'?'checked':''}><span><b>Purana suit (sample) rider ko de dunga</b><br><span class="muted small">Sab se aasaan — darzi usi naap par silega</span></span></label>
-    <label class="opt"><input type="radio" name="nm" value="form" ${v.nm==='form'?'checked':''}><span><b>Naap khud likhunga</b><br><span class="muted small">Inch mein</span></span></label>
+    <label class="opt"><input type="radio" name="nm" value="sample" ${v.nm==='sample'?'checked':''}><span><b>Purana suit (sample) rider ko de dunga</b><br><span class="muted small">Sab se aasaan. Darzi usi naap par silega.</span></span></label>
+    <label class="opt"><input type="radio" name="nm" value="form" ${v.nm==='form'?'checked':''}><span><b>Naap khud likhunga</b><br><span class="muted small">Inch mein. Agli dafa ke liye yaad rahega.</span></span></label>
     <label class="opt"><input type="radio" name="nm" value="visit" ${v.nm==='visit'?'checked':''}><span><b>Ghar aa kar naap lein</b></span></label>
-    <div id="naapBox" class="grid3 hidden">${NAAP.map(([k,l])=>`<div><label for="n_${k}">${l}</label><input id="n_${k}" inputmode="decimal" maxlength="8"></div>`).join('')}</div>
+    <div id="naapBox" class="grid3 hidden">${NAAP.map(([k,l])=>`<div><label for="n_${k}">${l}</label><input id="n_${k}" inputmode="decimal" maxlength="8" value="${esc((v.naap||{})[k]||'')}"></div>`).join('')}</div>
 
     <h3 class="sec">3. Darzi</h3>
-    <select id="b_shop" aria-label="Darzi"><option value="">KapraSilai behtareen darzi chun le (recommended)</option>
-      ${shops.map(s=>`<option value="${s.id}">${esc(s.shop_name)}${s.specialties?' — '+esc(s.specialties):''}</option>`).join('')}</select>
+    <select id="b_shop" aria-label="Darzi"><option value="">Kapra Silai behtareen darzi chun le</option>
+      ${shops.map(s=>`<option value="${s.id}" ${v.shop===s.id?'selected':''}>${esc(s.shop_name)}${s.specialties?' — '+esc(s.specialties):''}</option>`).join('')}</select>
 
     <h3 class="sec">4. Aap ki maloomat</h3>
     <div class="grid2">
-      <div><label for="b_name">Naam</label><input id="b_name" required maxlength="60" value="${esc(v.name||'')}"></div>
-      <div><label for="b_phone">Mobile (WhatsApp)</label><input id="b_phone" required inputmode="tel" placeholder="03001234567" value="${esc(v.phone||'')}"></div>
+      <div><label for="b_name">Naam</label><input id="b_name" required maxlength="60" autocomplete="name" value="${esc(v.name||'')}"></div>
+      <div><label for="b_phone">Mobile (WhatsApp)</label><input id="b_phone" required inputmode="tel" autocomplete="tel" placeholder="03001234567" value="${esc(v.phone||'')}"></div>
     </div>
     <label for="b_addr">Ghar ka poora pata</label><textarea id="b_addr" required rows="2" maxlength="300" placeholder="Makaan #, gali, mohalla, nishani">${esc(v.addr||'')}</textarea>
     <label for="b_area">Ilaqa</label><input id="b_area" maxlength="60" placeholder="Misaal: Model Town, Multan" value="${esc(v.area||'')}">
-    <label class="opt" style="margin-top:12px"><input type="checkbox" id="b_pick" ${v.pick===false?'':'checked'}><span><b>Rider pick & drop</b> — ${rs(FEE)}<br><span class="muted small">Na chunein to kapra khud darzi tak pohanchana hoga</span></span></label>
+    <label class="opt" style="margin-top:16px"><input type="checkbox" id="b_pick" ${v.pick===false?'':'checked'}><span><b>Rider pick & drop: ${rs(FEE)}</b><br><span class="muted small">Na chunein to kapra khud darzi tak pohanchana hoga</span></span></label>
 
-    <div class="card" style="margin-top:14px">
-      <div class="row small muted"><span class="grow">Silai (andaza)</span><span id="t_st" class="num"></span></div>
-      <div class="row small muted"><span class="grow">Pick & drop</span><span id="t_pd" class="num"></span></div>
-      <div class="total" style="margin-top:6px"><span>Andazan kul</span><span id="t_all" class="num"></span></div>
+    <div class="card hisab">
+      <div class="row muted"><span class="grow">Silai (andaza)</span><span id="t_st" class="num"></span></div>
+      <div class="row muted"><span class="grow">Pick & drop</span><span id="t_pd" class="num"></span></div>
+      <div class="total"><span>Andazan kul</span><span id="t_all" class="num"></span></div>
       <div class="muted small" style="margin-top:6px">Asal qeemat hum call/WhatsApp par confirm karenge. Paise kapra milne par (cash).</div>
     </div>
-    ${err ? `<div class="banner bad">${esc(err)}</div>` : ''}
-    <button class="btn block" style="margin-top:14px;font-size:17px">Order dein</button>
+    ${err ? `<div class="banner bad" role="alert">${esc(err)}</div>` : ''}
+    <button class="btn zari block big" style="margin-top:20px">Order dein</button>
     <p class="muted small center">Abhi sirf Multan shehar mein.</p>
-  </form>`);
-  const calc = () => {
-    const q = Math.max(1, parseInt($('#b_qty').value||'1',10)); const p = (PRICES[$('#b_item').value]||0)*q; const f = $('#b_pick').checked ? FEE : 0;
+  </form>${foot()}`, true);
+  const item = () => document.querySelector('[name=item]:checked').value, mode = () => document.querySelector('[name=nm]:checked').value;
+  const sync = () => {
+    draft = { item:item(), qty:$('#b_qty').value, notes:$('#b_notes').value, nm:mode(), shop:$('#b_shop').value, name:$('#b_name').value, phone:$('#b_phone').value, addr:$('#b_addr').value, area:$('#b_area').value, pick:$('#b_pick').checked, naap:{} };
+    NAAP.forEach(([k])=>{ const x=$('#n_'+k).value.trim(); if(x) draft.naap[k]=x; });
+    const q = Math.max(1, parseInt(draft.qty||'1',10)), p = (PRICES[draft.item]||0)*q, f = draft.pick ? FEE : 0;
     $('#t_st').textContent = p ? rs(p)+' se' : '—'; $('#t_pd').textContent = rs(f); $('#t_all').textContent = rs(p+f)+(p?' se':'');
+    $('#naapBox').classList.toggle('hidden', draft.nm!=='form');
   };
-  const naapSync = () => $('#naapBox').classList.toggle('hidden', document.querySelector('[name=nm]:checked').value!=='form');
-  ['b_item','b_qty','b_pick'].forEach(id=>$('#'+id).addEventListener('input',calc)); $('#b_item').onchange=calc; $('#b_pick').onchange=calc;
-  document.querySelectorAll('[name=nm]').forEach(r=>r.onchange=naapSync);
-  calc(); naapSync();
+  $('#bf').addEventListener('input', sync); $('#bf').addEventListener('change', sync); sync();
+  document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{ const i=$('#b_qty'); i.value=Math.min(50,Math.max(1,(parseInt(i.value,10)||1)+ +b.dataset.q)); sync(); });
+  $('#toD').onclick = ()=>{ tab='design'; render(); scrollTo(0,0); };
+  if (err) $('.banner.bad').scrollIntoView({block:'center'});
+  drawMine();
   $('#bf').onsubmit = async e => {
-    e.preventDefault(); const btn = e.target.querySelector('button.btn'); btn.disabled = true; btn.textContent = 'Bhej rahe hain…';
-    const keepV = { item:$('#b_item').value, qty:$('#b_qty').value, notes:$('#b_notes').value, nm:document.querySelector('[name=nm]:checked').value,
-                    name:$('#b_name').value, phone:$('#b_phone').value, addr:$('#b_addr').value, area:$('#b_area').value, pick:$('#b_pick').checked };
+    e.preventDefault(); sync(); const btn = e.target.querySelector('button.zari'); btn.disabled = true; btn.textContent = 'Bhej rahe hain…';
+    const d = draft, phone = normPhone(d.phone);
     try{
-      if (!/^03\d{9}$/.test(normPhone(keepV.phone))) throw new Error('Mobile 03XXXXXXXXX jaisa likhein');
-      const naap = {}; if (keepV.nm==='form') NAAP.forEach(([k])=>{ const x=$('#n_'+k).value.trim(); if(x) naap[k]=x; });
+      if (!/^03\d{9}$/.test(phone)) throw new Error('Mobile 03XXXXXXXXX jaisa likhein');
+      const naap = d.nm==='form' ? d.naap : {}; if (d.nm==='form') KSStudio.saveNaap(naap);
+      // Darzi ko pata chale ke is order mein rider nahi aayega
+      const notes = (d.pick ? '' : 'Gahak kapra khud laye aur le jayega. ') + d.notes;
       const { data, error } = await sb.rpc('create_booking', {
-        p_name:keepV.name, p_phone:normPhone(keepV.phone), p_address:keepV.addr, p_area:keepV.area, p_item:keepV.item,
-        p_qty:parseInt(keepV.qty||'1',10), p_naap:naap, p_naap_mode:keepV.nm, p_notes:keepV.notes, p_pickup:keepV.pick,
-        p_preferred_shop: $('#b_shop').value || null });
-      if (error) throw new Error(/Failed to fetch/i.test(error.message)?'Internet nahi chal raha — dobara koshish karein':error.message);
-      const list = myList(); list.unshift({code:data, phone:normPhone(keepV.phone), at:new Date().toISOString()}); localStorage.setItem(MY_KEY, JSON.stringify(list.slice(0,20)));
-      done(data, keepV);
-    }catch(x){ render(x.message, keepV); }
+        p_name:d.name, p_phone:phone, p_address:d.addr, p_area:d.area, p_item:d.item,
+        p_qty:parseInt(d.qty||'1',10), p_naap:naap, p_naap_mode:d.nm, p_notes:notes, p_pickup:d.pick,
+        p_preferred_shop: d.shop || null });
+      if (error) throw new Error(/Failed to fetch/i.test(error.message)?'Internet nahi chal raha. Dobara koshish karein.':error.message);
+      const list = myList(); list.unshift({code:data, phone, item:d.item, at:new Date().toISOString()});
+      try { localStorage.setItem(MY_KEY, JSON.stringify(list.slice(0,20))); localStorage.setItem('ks_me', JSON.stringify({name:d.name, phone, addr:d.addr, area:d.area})); } catch(x){}
+      KSStudio.clear(); draft = Object.assign({}, d, {notes:'', qty:1});
+      done(data, d);
+    }catch(x){ render(x.message); }
   };
+}
+
+function renderDesign(){
+  shell('<div id="studio" style="margin-top:18px"></div>');
+  KSStudio.mount($('#studio'), { cta:'Yeh design order mein dalein', onUse:t => {
+    draft.notes = [t, (draft.notes||'').replace(/Design: [^\n]*\n?/, '').trim()].filter(Boolean).join('\n'); tab = 'order'; render(); $('#b_notes').scrollIntoView({block:'center'}); } });
 }
 
 function done(code, v){
-  shell(`<div class="card center" style="margin-top:10px;padding:22px">
-    <div style="font-size:40px">✅</div>
-    <h2 style="margin:6px 0">Order mil gaya!</h2>
+  shell(`<div class="card center" style="margin-top:20px;padding:26px 20px">
+    ${KSArt.item(v.item).replace('class="gar"','class="gar" style="width:96px;height:96px;margin:auto"')}
+    <h2 style="margin:6px 0">Order mil gaya!</h2><div class="ur" lang="ur" style="font-size:30px;line-height:2;color:var(--firoza-2)">شکریہ</div>
     <div class="muted">Aap ka order code</div>
     <div class="code">${esc(code)}</div>
     <p>Hum jald aap ko <b>${esc(normPhone(v.phone))}</b> par call / WhatsApp kar ke qeemat aur rider ka waqt confirm karenge.</p>
-    <a class="btn wa block" style="display:block;text-decoration:none;margin-top:10px" target="_blank" rel="noopener"
-       href="${waAdmin('Assalam o Alaikum, mera KapraSilai order code '+code+' hai ('+v.item+' x '+v.qty+'). Naam: '+v.name)}">WhatsApp par confirm karein</a>
-    <button class="btn ghost block" style="margin-top:10px" id="tr">Order track karein</button>
-  </div>`);
-  $('#tr').onclick = ()=>{ tab='track'; renderTrack(code, v.phone); };
+    <button class="btn block" id="tr">${IC('map-pin')}Order track karein</button>
+    <a class="btn wa block" style="margin-top:10px" target="_blank" rel="noopener"
+       href="${waAdmin('Assalam o Alaikum, mera KapraSilai order code '+code+' hai ('+v.item+' x '+v.qty+'). Naam: '+v.name)}">${IC('brand-whatsapp')}WhatsApp par confirm karein</a>
+  </div>`, true);
+  scrollTo(0, 0);
+  $('#tr').onclick = ()=>{ tab='track'; renderTrack(code, v.phone); scrollTo(0,0); };
 }
 
-function renderTrack(code, phone, result, err){
-  const mine = myList();
+let cur = null, last = {};   // cur: jo order khula hai; last: har code ki pichli halat
+function renderTrack(code, phone){
+  const mine = myList(); cur = null;
   shell(`
+  <div id="tres" style="margin-top:16px" aria-live="polite"></div>
+  ${mine.length>1 ? `<div class="chips">${mine.map(m=>`<button class="chip ${m.code===code?'on':''}" data-c="${esc(m.code)}" data-p="${esc(m.phone)}">${esc(m.code)}</button>`).join('')}</div>` : ''}
   <form id="tf" class="card">
-    <label for="t_code">Order code</label><input id="t_code" required placeholder="KS-1001" value="${esc(code||'')}" style="text-transform:uppercase">
-    <label for="t_ph">Mobile number (jis se order diya)</label><input id="t_ph" required inputmode="tel" value="${esc(phone||'')}">
-    <button class="btn block" style="margin-top:12px">Dekhein</button>
-  </form>
-  ${mine.length ? `<div class="chips">${mine.map(m=>`<button class="chip" data-c="${esc(m.code)}" data-p="${esc(m.phone)}">${esc(m.code)}</button>`).join('')}</div>` : ''}
-  ${err ? `<div class="banner bad">${esc(err)}</div>` : ''}
-  ${result ? trackCard(result) : ''}`);
-  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>lookup(b.dataset.c, b.dataset.p));
+    <label for="t_code" style="margin-top:0">Order code</label><input id="t_code" required placeholder="KS-1001" value="${esc(code||'')}" style="text-transform:uppercase">
+    <label for="t_ph">Mobile number (jis se order diya)</label><input id="t_ph" required inputmode="tel" placeholder="03001234567" value="${esc(phone||'')}">
+    <button class="btn block" style="margin-top:14px">Dekhein</button>
+  </form>${foot()}`);
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>renderTrack(b.dataset.c, b.dataset.p));
   $('#tf').onsubmit = e => { e.preventDefault(); lookup($('#t_code').value, $('#t_ph').value); };
-  if (code && phone && !result && !err) lookup(code, phone);
+  if (code && phone) lookup(code, phone);
 }
 
+const fetchOne = (code, phone) => sb.rpc('track_booking', { p_code:String(code).trim().toUpperCase(), p_phone:normPhone(phone) });
 async function lookup(code, phone){
-  const { data, error } = await sb.rpc('track_booking', { p_code:String(code).trim(), p_phone:normPhone(phone) });
-  if (error) return renderTrack(code, phone, null, error.message);
-  if (!data || !data.length) return renderTrack(code, phone, null, 'Is code aur number se koi order nahi mila');
-  renderTrack(code, phone, data[0]);
+  const box = $('#tres'); box.innerHTML = '<div class="empty">Dekh rahe hain…</div>';
+  const { data, error } = await fetchOne(code, phone);
+  if (!box.isConnected) return;
+  if (error || !data || !data.length){ cur = null; box.innerHTML = `<div class="banner bad" style="margin:0 0 12px">${esc(error ? (/fetch/i.test(error.message)?'Internet nahi chal raha. Dobara koshish karein.':error.message) : 'Is code aur number se koi order nahi mila')}</div>`; return; }
+  cur = {code, phone}; seen(data[0]); box.innerHTML = trackCard(data[0]);
+}
+function seen(b){ // halat badli to ghanti
+  const was = last[b.code]; last[b.code] = b.status;
+  if (was && was !== b.status) { KSApps.chime(); toast((FLOW.find(f=>f[0]===b.status)||[0,'Order update hua'])[1]); }
+}
+let toastT; function toast(m){ let t=$('#toast'); if(!t){t=document.createElement('div');t.id='toast';t.className='toast';t.setAttribute('role','status');document.body.appendChild(t);} t.textContent=m; t.classList.remove('hidden'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.add('hidden'),4000); }
+
+// Pehle safhe par: chalte hue orders
+let mineNow = [];
+function drawMine(){
+  const el = $('#mera'); if (!el) return;
+  el.innerHTML = mineNow.map(b=>{ const i = FLOW.findIndex(f=>f[0]===b.status); return `<button type="button" class="mera" data-m="${esc(b.code)}">${KSArt.item(b.item)}<span class="grow"><b>${esc(b.code)}</b> · ${esc(FLOW[i][1])}<span class="safar">${FLOW.map((f,j)=>`<i class="${j<=i?'ho':''}"></i>`).join('')}</span></span>${IC('chevron-right')}</button>`; }).join('');
+  el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ const m = myList().find(x=>x.code===b.dataset.m); tab='track'; renderTrack(m.code, m.phone); scrollTo(0,0); });
+}
+async function refresh(){
+  const over = s => s==='delivered' || s==='cancelled';
+  const list = myList().filter(m=>!over(last[m.code])).slice(0,3);
+  if (cur && !list.some(m=>m.code===cur.code) && !over(last[cur.code])) list.push(cur);
+  if (!list.length) return true;
+  const rs2 = await Promise.all(list.map(m=>fetchOne(m.code, m.phone)));
+  const got = rs2.filter(r=>!r.error && r.data && r.data.length).map(r=>r.data[0]);
+  got.forEach(seen);
+  mineNow = got.filter(b=>FLOW.some(f=>f[0]===b.status) && !over(b.status)); drawMine();
+  const c = cur && got.find(b=>b.code===String(cur.code).trim().toUpperCase()); if (c && $('#tres')) $('#tres').innerHTML = trackCard(c);
+  return !rs2.some(r=>r.error);
 }
 
 function trackCard(b){
   if (b.status==='cancelled') return `<div class="card"><b>${esc(b.code)}</b> — yeh order cancel ho gaya.</div>`;
   const i = FLOW.findIndex(f=>f[0]===b.status);
   return `<div class="card">
-    <div class="row"><b class="grow">${esc(b.code)} · ${esc(b.item)} × ${b.qty}</b></div>
+    <div class="row">${KSArt.item(b.item)}<b class="grow title">${esc(b.code)}<br>${esc(b.item)} × ${b.qty}</b></div>
     <div class="muted small">${b.shop_name?'Darzi: '+esc(b.shop_name)+' · ':''}Update: ${fmtDT(b.updated_at)}</div>
     ${b.stitch_price!=null ? `<div class="small" style="margin-top:4px">Qeemat: silai ${rs(b.stitch_price)} + delivery ${rs(b.delivery_fee)} = <b>${rs((b.stitch_price||0)+(b.delivery_fee||0))}</b></div>` : ''}
     <ul class="tl">${FLOW.map((f,j)=>`<li class="${j<i?'done':j===i?'now':''}">${f[1]}</li>`).join('')}</ul>
@@ -206,10 +270,15 @@ function trackCard(b){
 }
 
 (async()=>{
-  if (sb){ const r = await sb.rpc('public_shops'); shops = r.data || []; }
-  const m = /[?&]code=([^&]+)/.exec(location.search);
-  if (tab==='track' && m) { const l = myList().find(x=>x.code===decodeURIComponent(m[1])); return renderTrack(decodeURIComponent(m[1]), l?l.phone:''); }
-  render();
+  if (tab==='track'){
+    let t = {}; try { t = JSON.parse(sessionStorage.getItem('ks_track')) || {}; sessionStorage.removeItem('ks_track'); } catch(e){}
+    const code = Q.get('code') || t.code; const l = myList().find(x=>x.code===code);
+    if (code) renderTrack(code, t.phone || (l ? l.phone : '')); else render();
+  } else render();
+  if (!sb) return;
+  const r = await sb.rpc('public_shops'); shops = r.data || [];
+  const sel = $('#b_shop'); if (sel) shops.forEach(s=>sel.add(new Option(s.shop_name+(s.specialties?' — '+s.specialties:''), s.id)));
+  refresh(); KSApps.live(refresh, 30000);
 })();
 </script>
 </body>

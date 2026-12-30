@@ -1,3 +1,3 @@
-self.KS_CACHE = 'rider-v1';
-self.KS_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon.svg', '../darzi/style.css', '../darzi/config.js', '../lib/supabase.js', '../lib/apps.js'];
+self.KS_CACHE = 'rider-v2';
+self.KS_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon.svg', '../darzi/style.css', '../darzi/config.js', '../lib/supabase.js', '../lib/apps.js', '../lib/art.js', '../lib/theme.css', '../lib/fonts/anek-latin.woff2', '../lib/fonts/aref-ruqaa-700.woff2', '../lib/fonts/nastaliq-ks.woff2', '../img/kashi.svg', '../img/jaal.svg'];
 importScripts('../lib/sw-core.js');
