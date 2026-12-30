@@ -48,7 +48,7 @@ if (!CFG.SUPABASE_URL || !window.supabase){ document.getElementById('app').inner
 const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const emailOf = p => 'p' + normPhone(p) + '@darzi.kaprasilai.pk';
 
-const A = { shops:[], bookings:[], riders:[], money:[], moneyErr:null, auto:null, strong:true, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
+const A = { shops:[], bookings:[], riders:[], special:null, money:[], moneyErr:null, auto:null, strong:true, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
 
 async function boot(){
   const { data } = await sb.auth.getSession();
@@ -64,6 +64,8 @@ async function boot(){
   A.bookings = rb.data || []; A.riders = rr.data || [];
   const rm = await sb.rpc('admin_money');
   const ra = await sb.rpc('admin_auto_approve');
+  const rs4 = await sb.rpc('admin_special');
+  A.special = rs4.error ? null : (rs4.data || []);   // null = 04_special.sql abhi nahi chali
   A.auto = ra.error ? null : (ra.data||[])[0] || null;
   A.strong = !!(data.session.user.user_metadata||{}).strong_pw;
   A.money = rm.data || []; A.moneyErr = rm.error ? rm.error.message : null;
@@ -136,6 +138,7 @@ function renderLogin(err, signedIn){
 }
 
 const daysLeft = s => Math.round((new Date(s.paid_until+'T00:00:00') - new Date(today()+'T00:00:00'))/86400000);
+const isSp = id => !!(A.special && A.special.includes(id));
 const regDue = s => Math.max(0, (+CFG.REGISTRATION_FEE||0) - (s.reg_fee_paid||0));
 const ST = { pending:['Pending','s-stitching'], approved:['Approved','s-ready'], blocked:['Blocked','s-delivered'] };
 
@@ -323,11 +326,11 @@ function assignSheet(b){
   const shops = A.shops.filter(s=>s.status==='approved');
   const riders = A.riders.filter(r=>r.status==='approved');
   const rOpt = sel => `<option value="">— koi nahi —</option>` + riders.map(r=>`<option value="${r.id}" ${sel===r.id?'selected':''}>${esc(r.name)} (${r.active_jobs} kaam)</option>`).join('');
-  const price = b.stitch_price ?? ((CFG.PRICE_FROM||{})[b.item]||0) * b.qty;
+  const price = b.stitch_price ?? ((CFG.PRICE_FROM||{})[b.item]||(CFG.SPECIAL_FROM||{})[b.item]||0) * b.qty;
   sheet(`<h2>${esc(b.code)} — darzi, rider, qeemat</h2>
     <form id="af">
       <label for="a_s">Darzi ${b.order_id?'(order ban chuka — badal nahi sakte)':''}</label>
-      <select id="a_s" ${b.order_id?'disabled':''}><option value="">— chunein —</option>${shops.map(s=>`<option value="${s.id}" ${(b.shop_id||b.preferred_shop)===s.id?'selected':''}>${esc(s.shop_name)} · ${s.orders_30d} order/30 din</option>`).join('')}</select>
+      <select id="a_s" ${b.order_id?'disabled':''}><option value="">— chunein —</option>${shops.map(s=>`<option value="${s.id}" ${(b.shop_id||b.preferred_shop)===s.id?'selected':''}>${isSp(s.id)?'Special: ':''}${esc(s.shop_name)} · ${s.orders_30d} order/30 din</option>`).join('')}</select>
       ${!shops.length?'<div class="banner warn small">Koi approved darzi nahi — pehle Darzi tab se approve karein.</div>':''}
       <div class="grid3">
         <div><label for="a_p">Silai (darzi ko)</label><input id="a_p" type="number" min="0" value="${price}"></div>
@@ -414,7 +417,7 @@ function card(s){
   const [stT, stC] = ST[s.status] || [s.status,''];
   const dl = daysLeft(s);
   return `<div class="card">
-    <div class="row"><div class="grow"><div class="title">${esc(s.shop_name)}</div>
+    <div class="row"><div class="grow"><div class="title">${esc(s.shop_name)}${isSp(s.id)?' <span class="pill s-cutting">Special</span>':''}</div>
       <div class="muted small">${esc(s.owner_name||'')} · ${esc(s.city||'')} · Join ${fmtDate(s.created_at)}</div></div>
       <span class="pill ${stC}">${stT}</span></div>
     <div class="kv">
@@ -433,9 +436,19 @@ function card(s){
       ${ANY_FEE ? `<button class="btn sm" data-act="pay" data-id="${s.id}">Payment darj</button>` : ''}
       <button class="btn sm wa" data-act="wa" data-id="${s.id}">Message</button>
       <button class="btn sm ghost" data-act="edit" data-id="${s.id}">${FEES ? 'Fees / Note' : 'Note'}</button>
+      ${A.special && s.status!=='blocked' ? `<button class="btn sm ghost" data-act="special" data-id="${s.id}">${isSp(s.id)?'Special se hatayein':'Special banayein'}</button>` : ''}
       ${s.status!=='blocked' ? `<button class="btn sm danger" data-act="block" data-id="${s.id}">Block</button>` : `<button class="btn sm ghost" data-act="unblock" data-id="${s.id}">Unblock</button>`}
     </div>
   </div>`;
+}
+
+async function setSpecial(s){
+  const on = !isSp(s.id), P = CFG.SPECIAL_FROM || {};
+  if (!confirm(on ? `${s.shop_name} ko Special banayein? In ko sirf Special orders jayenge (${Object.entries(P).map(([k,v])=>k.replace('Special ','')+' '+rs(v)).join(', ')}), aam rate wale nahi.`
+                  : `${s.shop_name} ko Special se hatayein? Phir in ko aam rate wale orders jayenge.`)) return;
+  const r = await sb.rpc('admin_special', { p_shop:s.id, p_on:on });
+  if (r.error) return toast(r.error.message);
+  toast(on ? 'Special ban gaya' : 'Special se hata diya'); boot();
 }
 
 async function upd(args, msg){
@@ -454,6 +467,7 @@ function act(a, s){
   if (a==='unblock') return upd({p_id:s.id, p_status:'approved'}, 'Unblock ho gaya');
   if (a==='wa') return messageSheet(s);
   if (a==='edit') return editSheet(s);
+  if (a==='special') return setSpecial(s);
   if (a==='pay') return paySheet(s);
 }
 
