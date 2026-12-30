@@ -1,0 +1,37 @@
+/* KapraSilai ka mushtarka roop: Multani kashi-kari (neela, firozi, eent) aur zari.
+   Website aur teeno apps isi se rang aur font leti hain. */
+@font-face{font-family:"Aref Ruqaa";font-weight:700;font-display:swap;src:url(fonts/aref-ruqaa-700.woff2) format("woff2")}
+@font-face{font-family:"Anek Latin";font-weight:400 800;font-display:swap;src:url(fonts/anek-latin.woff2) format("woff2")}
+/* Sirf un huroof tak mehdood jo site par istemal hain. Naya Urdu jumla likhein to font dobara banayein. */
+@font-face{font-family:"KS Nastaliq";font-weight:600;font-display:swap;src:url(fonts/nastaliq-ks.woff2) format("woff2")}
+:root{
+  --lapis:#1d3a8a; --lapis-2:#2c52b8; --lapis-deep:#0d1a45; --lapis-soft:#e7ecf9;
+  --firoza:#0b6a6d; --firoza-2:#12908f; --firoza-deep:#06292d; --firoza-soft:#dff1ef;
+  --eent:#9c3f22; --eent-2:#b95430; --eent-deep:#35120a; --eent-soft:#f9e9e2;
+  --zari:#d6a03c; --zari-lt:#f2d08a; --zari-ink:#7a5410;
+  --bg:#f2f5f3; --card:#fff; --ink:#141a2e; --muted:#5a6377; --line:#d9dfe2;
+  --brand:var(--lapis); --brand-2:var(--lapis-2); --brand-deep:var(--lapis-deep); --brand-soft:var(--lapis-soft);
+  --head:"Aref Ruqaa",Georgia,serif; --body:"Anek Latin",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --urdu:"KS Nastaliq","Noto Nastaliq Urdu",serif;
+}
+:root[data-app=darzi]{--brand:var(--firoza);--brand-2:var(--firoza-2);--brand-deep:var(--firoza-deep);--brand-soft:var(--firoza-soft)}
+:root[data-app=rider]{--brand:var(--eent);--brand-2:var(--eent-2);--brand-deep:var(--eent-deep);--brand-soft:var(--eent-soft)}
+.ur{font-family:var(--urdu);font-weight:600;direction:rtl;unicode-bidi:isolate}
+.ico{width:1.35em;height:1.35em;flex:none;vertical-align:-.3em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+/* Kashi ki patti */
+.kashi{height:22px;background:url(../img/kashi.svg) center/44px repeat-x;border-block:2px solid var(--zari)}
+
+/* ---- Design studio aur naap ---- */
+.st{display:grid;gap:18px}
+.st-stage{position:relative;border-radius:18px;overflow:hidden;background:radial-gradient(90% 60% at 50% 30%,#fff 0,#e9efee 60%,#d5dfe0 100%);display:grid;place-items:center;padding:14px 10px 8px}
+.st-stage:before{content:"";position:absolute;inset:0;background:url(../img/jaal.svg) center/74px;opacity:.35}
+.st-stage svg{position:relative;width:100%;max-width:330px;height:auto;max-height:480px;display:block}
+.st-rang{display:flex;gap:10px;justify-content:center;position:relative;padding:6px 0 4px}
+.st-rang button{width:34px;height:34px;min-height:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #9aa6ad;cursor:pointer;padding:0}
+.st-rang button[aria-pressed=true]{box-shadow:0 0 0 3px var(--zari)}
+.st-g{border:0;margin:0 0 14px;padding:0}
+.st-g legend{font-size:14px;font-weight:650;color:var(--ink);padding:0;margin-bottom:7px}
+.st-o{display:flex;flex-wrap:wrap;gap:8px}
+.st-o button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;min-height:44px;font:inherit;font-size:15px;color:var(--ink);cursor:pointer}
+.st-o button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+@media(min-width:800px){.st{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px;align-items:center}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

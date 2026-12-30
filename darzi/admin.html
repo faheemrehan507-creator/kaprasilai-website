@@ -4,12 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Darzi Khata — Admin</title>
-<meta name="theme-color" content="#1c1917">
+<title>Kapra Silai Admin</title>
+<meta name="theme-color" content="#141a2e">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/theme.css">
 <link rel="stylesheet" href="style.css">
 <style>
-  header.top{background:#1c1917}
+  :root{--brand-deep:#141a2e}
   .wrap{padding-bottom:40px}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;margin-top:8px}
   .kv span:nth-child(odd){color:var(--muted)}
@@ -21,10 +22,10 @@
 <body>
 <div id="app"></div>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../lib/supabase.js"></script>
 <script>
 "use strict";
-/* Darzi Khata — Admin (sirf KapraSilai admin). Data Supabase functions se:
+/* Kapra Silai Admin (sirf KapraSilai admin). Data Supabase functions se:
    admin_shops(), admin_update_shop(), admin_add_payment() — sab server par is_admin() check karte hain. */
 const CFG = window.KS_CONFIG || {};
 const $ = s => document.querySelector(s);
@@ -64,7 +65,7 @@ function renderLogin(err, signedIn){
   const first = A.mode==='signup';
   $('#app').innerHTML = `<div class="auth">
     <img class="logo" src="icon.svg" alt="">
-    <h2 class="center" style="margin:6px 0 14px">Darzi Khata — Admin</h2>
+    <h2 class="center" style="margin:6px 0 14px">Kapra Silai Admin</h2>
     ${signedIn ? `<div class="banner bad">${esc(err)}</div><button class="btn ghost block" style="margin-top:12px" id="lo">Logout</button>` : `
     <form id="lf" class="card">
       <label for="l_p">Admin mobile number</label><input id="l_p" required inputmode="tel" placeholder="03XXXXXXXXX" autocomplete="username">
@@ -95,13 +96,13 @@ function render(){
   const nb = A.bookings.filter(b=>b.status==='new').length;
   const pr = A.riders.filter(r=>r.status==='pending').length;
   $('#app').innerHTML = `
-  <header class="top"><h1>KapraSilai — Admin<div class="sub">${A.shops.length} darzi · ${A.bookings.length} bookings · ${A.riders.length} riders</div></h1>
-    <button class="btn sm ghost" style="color:#fff;border-color:#57534e" id="rf">Refresh</button></header>
+  <header class="top"><h1>Kapra Silai Admin<div class="sub">${A.shops.length} darzi · ${A.bookings.length} bookings · ${A.riders.length} riders</div></h1>
+    <button class="btn sm ghost" style="color:#fff;" id="rf">Refresh</button></header>
   <div class="wrap">
     <div class="chips" style="margin-top:12px">
-      <button class="chip ${A.view==='bookings'?'on':''}" data-v="bookings">📦 Bookings${nb?' ('+nb+' nayi)':''}</button>
-      <button class="chip ${A.view==='shops'?'on':''}" data-v="shops">🧵 Darzi</button>
-      <button class="chip ${A.view==='riders'?'on':''}" data-v="riders">🏍️ Riders${pr?' ('+pr+' pending)':''}</button>
+      <button class="chip ${A.view==='bookings'?'on':''}" data-v="bookings">Bookings${nb?' ('+nb+' nayi)':''}</button>
+      <button class="chip ${A.view==='shops'?'on':''}" data-v="shops">Darzi</button>
+      <button class="chip ${A.view==='riders'?'on':''}" data-v="riders">Riders${pr?' ('+pr+' pending)':''}</button>
     </div>
     <div id="body"></div>
     <button class="btn ghost block" id="lo" style="margin-top:20px">Logout</button>
@@ -237,7 +238,7 @@ function assignSheet(b){
       <div class="grid3">
         <div><label for="a_p">Silai (darzi ko)</label><input id="a_p" type="number" min="0" value="${price}"></div>
         <div><label for="a_d">Delivery</label><input id="a_d" type="number" min="0" value="${b.delivery_fee || (b.pickup ? (+CFG.PICKUP_DROP_FEE||0) : 0)}"></div>
-        <div><label for="a_f">KS fee</label><input id="a_f" type="number" min="0" value="${b.platform_fee || Math.round(price*0.1)}"></div>
+        <div><label for="a_f">KS fee</label><input id="a_f" type="number" min="0" value="${b.platform_fee || Math.round(price*0.15)}"></div>
       </div>
       <div class="muted small">Gahak dega: silai + delivery. KS fee darzi ki silai mein se aap ka hissa (darzi se hisaab).</div>
       <label for="a_due">Darzi delivery ki tareekh</label><input id="a_due" type="date" value="${new Date(Date.now()+7*864e5).toISOString().slice(0,10)}" ${b.order_id?'disabled':''}>
@@ -255,7 +256,7 @@ function assignSheet(b){
     bUpd({ p_id:b.id, p_shop:shop, p_stitch_price:parseInt($('#a_p').value||'0',10), p_delivery_fee:parseInt($('#a_d').value||'0',10),
            p_platform_fee:parseInt($('#a_f').value||'0',10), p_rider_pickup:$('#a_rp').value||null, p_rider_drop:$('#a_rd').value||null,
            p_due: b.order_id ? null : ($('#a_due').value||null), p_admin_notes:$('#a_n').value.trim()||null },
-         shop ? 'Darzi ke Darzi Khata mein order pahunch gaya' : 'Save ho gaya');
+         shop ? 'Darzi ki app mein order pahunch gaya' : 'Save ho gaya');
   };
 }
 
@@ -364,10 +365,10 @@ function act(a, s){
 function messageSheet(s){
   const name = s.owner_name || s.shop_name;
   const T = {
-    'Approve ho gaya': `Assalam o Alaikum ${name} sahib,\nAap ki dukaan "${s.shop_name}" Darzi Khata par verify ho gayi hai. Ab aap orders, naap aur baqaya app mein rakh sakte hain.\nApp: https://kaprasilai.pk/darzi/\n— KapraSilai`,
-    'Fees yaad-dihani': `Assalam o Alaikum ${name} sahib,\nDarzi Khata ki mahana fees ${rs(s.monthly_fee)} ${daysLeft(s)<0?'baqi hai':'jald due hai'} (paid until ${fmtDate(s.paid_until)}). App ke "Mazeed" > "Fees kaise dein" mein account dekh kar bhej dein aur screenshot yahan bhej dein. Shukriya!\n— KapraSilai`,
-    'Registration fees': `Assalam o Alaikum ${name} sahib,\nMubarak ho, aap ka kaam Darzi Khata par chal pada hai! Registration fees ${rs(regDue(s)||CFG.REGISTRATION_FEE)} ab due hai. App ke "Mazeed" > "Fees kaise dein" mein account dekh lein.\n— KapraSilai`,
-    'Haal chaal': `Assalam o Alaikum ${name} sahib,\nDarzi Khata kaisa chal raha hai? Koi mushkil ho to batayein, hum madad karenge.\n— KapraSilai`
+    'Approve ho gaya': `Assalam o Alaikum ${name} sahib,\nAap ki dukaan "${s.shop_name}" Kapra Silai Darzi par verify ho gayi hai. Ab aap orders, naap aur baqaya app mein rakh sakte hain.\nApp: https://kaprasilai.pk/darzi/\n— KapraSilai`,
+    'Fees yaad-dihani': `Assalam o Alaikum ${name} sahib,\nKapra Silai Darzi ki mahana fees ${rs(s.monthly_fee)} ${daysLeft(s)<0?'baqi hai':'jald due hai'} (paid until ${fmtDate(s.paid_until)}). App ke "Mazeed" > "Fees kaise dein" mein account dekh kar bhej dein aur screenshot yahan bhej dein. Shukriya!\n— KapraSilai`,
+    'Registration fees': `Assalam o Alaikum ${name} sahib,\nMubarak ho, aap ka kaam Kapra Silai Darzi par chal pada hai! Registration fees ${rs(regDue(s)||CFG.REGISTRATION_FEE)} ab due hai. App ke "Mazeed" > "Fees kaise dein" mein account dekh lein.\n— KapraSilai`,
+    'Haal chaal': `Assalam o Alaikum ${name} sahib,\nKapra Silai Darzi kaisa chal raha hai? Koi mushkil ho to batayein, hum madad karenge.\n— KapraSilai`
   };
   sheet(`<h2>${esc(s.shop_name)} ko message</h2>
     ${Object.entries(T).map(([k,v])=>`<a class="btn wa block" style="display:block;text-decoration:none;margin:8px 0;text-align:center" href="https://wa.me/${waNum(s.phone)}?text=${encodeURIComponent(v)}" target="_blank" rel="noopener">${k}</a>`).join('')}
