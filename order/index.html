@@ -61,6 +61,7 @@
 <script src="../lib/art.js"></script>
 <script src="../lib/apps.js"></script>
 <script src="../lib/studio.js"></script>
+<script src="../lib/fresh.js"></script>
 <script>
 "use strict";
 const CFG = window.KS_CONFIG || {};
@@ -91,6 +92,7 @@ const myList = () => store(MY_KEY, []);
 const Q = new URLSearchParams(location.search);
 let tab = Q.has('track') ? 'track' : 'order';
 let shops = [];
+let adhoora = false; window.KS_BUSY = () => adhoora;   // adhoora order ho to safha khud taaza na ho
 // Adhoora form: tab badalne par bhi likha hua na jaye
 const me = store('ks_me', {});
 let draft = { item: ITEMS.includes(Q.get('item')) ? Q.get('item') : ITEMS[0], qty:1, nm:'sample', name:me.name, phone:me.phone, addr:me.addr, area:me.area, notes:Q.has('design') ? KSStudio.design() : '', naap:KSStudio.naap() };
@@ -162,7 +164,7 @@ function render(err){
     $('#t_st').textContent = p ? rs(p)+' se' : '—'; $('#t_pd').textContent = rs(f); $('#t_all').textContent = rs(p+f)+(p?' se':'');
     $('#naapBox').classList.toggle('hidden', draft.nm!=='form');
   };
-  $('#bf').addEventListener('input', sync); $('#bf').addEventListener('change', sync); sync();
+  $('#bf').addEventListener('input', sync); $('#bf').addEventListener('input', ()=>{ adhoora = true; }); $('#bf').addEventListener('change', sync); sync();
   document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{ const i=$('#b_qty'); i.value=Math.min(50,Math.max(1,(parseInt(i.value,10)||1)+ +b.dataset.q)); sync(); });
   $('#toD').onclick = ()=>{ tab='design'; render(); scrollTo(0,0); };
   if (err) $('.banner.bad').scrollIntoView({block:'center'});
@@ -182,7 +184,7 @@ function render(err){
       if (error) throw new Error(/Failed to fetch/i.test(error.message)?'Internet nahi chal raha. Dobara koshish karein.':error.message);
       const list = myList(); list.unshift({code:data, phone, item:d.item, at:new Date().toISOString()});
       try { localStorage.setItem(MY_KEY, JSON.stringify(list.slice(0,20))); localStorage.setItem('ks_me', JSON.stringify({name:d.name, phone, addr:d.addr, area:d.area})); } catch(x){}
-      KSStudio.clear(); draft = Object.assign({}, d, {notes:'', qty:1});
+      KSStudio.clear(); adhoora = false; draft = Object.assign({}, d, {notes:'', qty:1});
       done(data, d);
     }catch(x){ render(x.message); }
   };
@@ -191,7 +193,7 @@ function render(err){
 function renderDesign(){
   shell('<div id="studio" style="margin-top:18px"></div>');
   KSStudio.mount($('#studio'), { cta:'Yeh design order mein dalein', onUse:t => {
-    draft.notes = [t, (draft.notes||'').replace(/Design: [^\n]*\n?/, '').trim()].filter(Boolean).join('\n'); tab = 'order'; render(); $('#b_notes').scrollIntoView({block:'center'}); } });
+    adhoora = true; draft.notes = [t, (draft.notes||'').replace(/Design: [^\n]*\n?/, '').trim()].filter(Boolean).join('\n'); tab = 'order'; render(); $('#b_notes').scrollIntoView({block:'center'}); } });
 }
 
 function done(code, v){
