@@ -177,6 +177,8 @@ async function loadMoney(table, id){
     else head = `<div class="row"><span class="grow">Hisaab barabar hai</span><b class="num">Rs 0</b></div>`;
     if (x.held > 0) head += `<div class="banner warn">${rs(x.held)} roke hue hain (gahak ki shikayat). Ghalti theek karne ke baad milenge.</div>`;
   }
+  const payTo = (CFG.PAYMENT_ACCOUNTS||[]).map(c=>`<div class="small">Yahan bhejein: <b>${esc(c.method)} ${esc(c.number)}</b> · ${esc(c.title)}</div>`).join('');
+  if (x.balance > 0) head += payTo;
   const KIND = {rider_cash:'Cash liya', rider_earn:'Kamai', rider_deposit:'Jama karwaye', rider_payout:'Aap ko diye', shop_earn:'Silai', shop_fee:'Commission', shop_payout:'Aap ko diye', shop_deposit:'Jama karwaye'};
   const rows = (l.data||[]).map(r=>`<div class="row small"><span class="grow">${esc(KIND[r.kind]||r.kind)} · ${esc(r.note||'')}</span><span class="num">${r.amount<0?'+':'−'}${rs(Math.abs(r.amount))}</span></div>`).join('');
   box.innerHTML = `${head}
