@@ -6,8 +6,12 @@ window.KS_CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable_o91TWW4azLAWf4WkKCi7QA_n_wLvw34",
   ADMIN_WHATSAPP: "923235449591", // darzi fees / madad ke liye is number par raabta karega
 
-  // Fees (Rs). REGISTRATION_FEE 0 = registration fees nahi li jayegi.
-  REGISTRATION_FEE: 500,
+  // Kapra Silai ke order par commission (sirf likhne ke liye; asal hisaab database ki setting commission_pct se)
+  COMMISSION_PCT: 15,
+  // Mahana fees: false = nahi li jati, aur fees ki koi baat app mein nazar nahi aati
+  MONTHLY_FEE: false,
+  // Fees (Rs). REGISTRATION_FEE 0 = registration fees nahi li jayegi (pehle 500 thi).
+  REGISTRATION_FEE: 0,
   // Registration free hai; fees ka banner tab aaye jab darzi itne order likh le:
   FEE_AFTER_ORDERS: 1,
   // Darzi yahan fees bhejega. Misaal:

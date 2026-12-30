@@ -28,6 +28,7 @@
 /* Kapra Silai Admin (sirf KapraSilai admin). Data Supabase functions se:
    admin_shops(), admin_update_shop(), admin_add_payment() — sab server par is_admin() check karte hain. */
 const CFG = window.KS_CONFIG || {};
+const FEES = !!CFG.MONTHLY_FEE, ANY_FEE = FEES || +CFG.REGISTRATION_FEE > 0;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rs = n => 'Rs ' + Number(n||0).toLocaleString('en-PK');
@@ -122,7 +123,7 @@ function bindSearch(fn){ const qi=$('#q'); if(!qi) return; qi.oninput=()=>{A.q=q
 function renderShops(){
   const all = A.shops;
   const approved = all.filter(s=>s.status==='approved');
-  const feeDue = all.filter(s=>s.status!=='blocked' && (daysLeft(s)<0 || (regDue(s)>0 && s.orders>=(+CFG.FEE_AFTER_ORDERS||1))));
+  const feeDue = all.filter(s=>s.status!=='blocked' && ((FEES && daysLeft(s)<0) || (regDue(s)>0 && s.orders>=(+CFG.FEE_AFTER_ORDERS||1))));
   const expected = approved.reduce((a,s)=>a+(s.monthly_fee||0),0);
   const collected = all.reduce((a,s)=>a+Number(s.total_paid||0),0);
   let list = all;
@@ -136,12 +137,12 @@ function renderShops(){
     <div class="stats four">
       <div class="stat"><b class="num">${all.filter(s=>s.status==='pending').length}</b><span>Verify karni</span></div>
       <div class="stat"><b class="num">${approved.length}</b><span>Approved</span></div>
-      <div class="stat"><b class="num" style="font-size:17px">${rs(expected)}</b><span>Mahana aamdani (approved)</span></div>
+      <div class="stat"><b class="num" style="font-size:17px">${FEES ? rs(expected) : all.reduce((a,s)=>a+(s.orders_30d||0),0)}</b><span>${FEES ? 'Mahana aamdani (approved)' : 'Orders (30 din)'}</span></div>
       <div class="stat"><b class="num" style="font-size:17px">${rs(collected)}</b><span>Ab tak wasool</span></div>
     </div>
     ${searchBox('Naam, phone, CNIC, shehar')}
     <div class="chips" style="margin-top:10px">
-      ${[['pending','Pending'],['due','Fees baqi ('+feeDue.length+')'],['approved','Approved'],['blocked','Blocked'],['all','Sab']].map(([k,l])=>`<button class="chip ${A.filter===k?'on':''}" data-f="${k}">${l}</button>`).join('')}
+      ${[['pending','Pending'],...(ANY_FEE?[['due','Fees baqi ('+feeDue.length+')']]:[]),['approved','Approved'],['blocked','Blocked'],['all','Sab']].map(([k,l])=>`<button class="chip ${A.filter===k?'on':''}" data-f="${k}">${l}</button>`).join('')}
     </div>
     ${list.length ? list.map(card).join('') : '<div class="empty">Is list mein koi dukaan nahi.</div>'}`;
   document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{A.filter=b.dataset.f; renderShops();});
@@ -328,16 +329,16 @@ function card(s){
       <span>Pata</span><span>${esc(s.address||'—')}</span>
       <span>Kaam</span><span>${esc(s.specialties||'—')}${s.experience_years!=null?' · '+s.experience_years+' saal':''}${s.workers!=null?' · '+s.workers+' karigar':''}</span>
       <span>Istemal</span><span class="num">${s.orders} orders (30 din: ${s.orders_30d}) · ${s.customers} gahak · aakhri ${fmtDate(s.last_order)}</span>
-      <span>Fees</span><span class="num">${rs(s.monthly_fee)}/mahina · paid until <b class="${dl<0?'late':''}">${fmtDate(s.paid_until)}</b>${dl<0?' (late)':''}</span>
+      ${FEES ? `<span>Fees</span><span class="num">${rs(s.monthly_fee)}/mahina · paid until <b class="${dl<0?'late':''}">${fmtDate(s.paid_until)}</b>${dl<0?' (late)':''}</span>` : ''}
       ${(+CFG.REGISTRATION_FEE||0) ? `<span>Registration</span><span class="num ${regDue(s)?'late':''}">${regDue(s)?'Baqi '+rs(regDue(s)):'Wasool '+rs(s.reg_fee_paid)}</span>` : ''}
       <span>Kul wasool</span><span class="num">${rs(s.total_paid)}</span>
       ${s.admin_notes?`<span>Note</span><span>${esc(s.admin_notes)}</span>`:''}
     </div>
     <div class="actions">
       ${s.status!=='approved' ? `<button class="btn sm" data-act="approve" data-id="${s.id}">Approve</button>` : ''}
-      <button class="btn sm" data-act="pay" data-id="${s.id}">Payment darj</button>
+      ${ANY_FEE ? `<button class="btn sm" data-act="pay" data-id="${s.id}">Payment darj</button>` : ''}
       <button class="btn sm wa" data-act="wa" data-id="${s.id}">Message</button>
-      <button class="btn sm ghost" data-act="edit" data-id="${s.id}">Fees / Note</button>
+      <button class="btn sm ghost" data-act="edit" data-id="${s.id}">${FEES ? 'Fees / Note' : 'Note'}</button>
       ${s.status!=='blocked' ? `<button class="btn sm danger" data-act="block" data-id="${s.id}">Block</button>` : `<button class="btn sm ghost" data-act="unblock" data-id="${s.id}">Unblock</button>`}
     </div>
   </div>`;
@@ -371,14 +372,14 @@ function messageSheet(s){
     'Haal chaal': `Assalam o Alaikum ${name} sahib,\nKapra Silai Darzi kaisa chal raha hai? Koi mushkil ho to batayein, hum madad karenge.\n— KapraSilai`
   };
   sheet(`<h2>${esc(s.shop_name)} ko message</h2>
-    ${Object.entries(T).map(([k,v])=>`<a class="btn wa block" style="display:block;text-decoration:none;margin:8px 0;text-align:center" href="https://wa.me/${waNum(s.phone)}?text=${encodeURIComponent(v)}" target="_blank" rel="noopener">${k}</a>`).join('')}
+    ${Object.entries(T).filter(([k])=>k==='Fees yaad-dihani' ? FEES : k==='Registration fees' ? +CFG.REGISTRATION_FEE>0 : true).map(([k,v])=>`<a class="btn wa block" style="display:block;text-decoration:none;margin:8px 0;text-align:center" href="https://wa.me/${waNum(s.phone)}?text=${encodeURIComponent(v)}" target="_blank" rel="noopener">${k}</a>`).join('')}
     <button class="btn ghost block" onclick="closeSheet()">Band</button>`);
 }
 
 function editSheet(s){
   sheet(`<h2>${esc(s.shop_name)}</h2>
     <form id="ef">
-      <div class="grid2">
+      <div class="grid2 ${FEES ? '' : 'hidden'}">
         <div><label for="e_fee">Mahana fees (Rs)</label><input id="e_fee" type="number" min="0" value="${s.monthly_fee}"></div>
         <div><label for="e_pu">Paid until</label><input id="e_pu" type="date" value="${s.paid_until}"></div>
       </div>
