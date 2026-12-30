@@ -396,6 +396,8 @@ function renderMoney(){
   if (A.moneyErr){ $('#body').innerHTML = `<div class="banner warn">Paisa ke liye Supabase mein <b>02_money.sql</b> chalayein. (${esc(A.moneyErr)})</div>`; return; }
   const pay = A.money.filter(m=>m.action==='pay'), col = A.money.filter(m=>m.action==='collect');
   const sum = l => l.reduce((a,m)=>a+(m.amount||0),0);
+  // darzi ki woh raqam jo ban chuki hai lekin delivery ke agle din deni hai
+  const later = A.money.filter(m=>m.party==='shop').map(m=>({name:m.name, amt:-(m.balance||0)-(m.action==='pay'?m.amount:0)-(m.held||0)})).filter(x=>x.amt>0);
   const row = m => `<div class="card">
     <div class="row"><div class="grow"><div class="title">${esc(m.name||'')} <span class="muted small">${m.party==='shop'?'Darzi':'Rider'}</span></div>
       <div class="muted small">${m.phone?`<a class="link" href="tel:${esc(m.phone)}">${esc(m.phone)}</a>`:''}</div></div>
@@ -413,6 +415,7 @@ function renderMoney(){
     <p class="muted small">Darzi: delivery ke agle din raat 9 baje tak. Rider: kaam ke agle din raat 9 baje tak.${A.pays?' Gahak ke paise seedhe aap ke account mein aate hain.':' Cash agle din 12 baje tak, warna naye kaam band.'}</p>
     ${A.payset?`<div class="card"><div class="row"><span class="grow"><b>Order ke saath advance: ${A.payset.pct}%</b><br><span class="muted small">Kam az kam ${rs(A.payset.min)}. Badlein to sirf naye orders par lagega.</span></span><button class="btn sm ghost" id="advB">Badlein</button></div></div>`:''}
     <h3>Dene hain</h3>${pay.length?pay.map(row).join(''):'<div class="empty">Kuch nahi.</div>'}
+    ${later.length?`<h3>Agle din dene hain</h3>${later.map(x=>`<div class="card"><div class="row"><div class="grow"><div class="title">${esc(x.name||'')} <span class="muted small">Darzi</span></div></div><b class="num">${rs(x.amt)}</b></div></div>`).join('')}`:''}
     <h3>Lene hain</h3>${col.length?col.map(row).join(''):'<div class="empty">Kuch nahi.</div>'}`;
   bindPay(); document.querySelectorAll('[data-bact]').forEach(b=>b.onclick=()=>bAct(b.dataset.bact, A.bookings.find(x=>x.id===b.dataset.id)));
   if ($('#advB')) $('#advB').onclick = ()=>{
@@ -463,6 +466,10 @@ function assignSheet(b){
       <label for="a_n">Admin note</label><input id="a_n" maxlength="300" value="${esc(b.admin_notes||'')}">
       <div class="actions"><button class="btn grow">Save — darzi ko bhej dein</button><button type="button" class="btn ghost" onclick="closeSheet()">Wapas</button></div>
     </form>`);
+  // qeemat badle to KS fee khud badle, jab tak admin fee khud na likhe
+  let feeTouched = false;
+  $('#a_f').oninput = ()=>{ feeTouched = true; };
+  $('#a_p').oninput = ()=>{ if (!feeTouched) $('#a_f').value = Math.round((+$('#a_p').value||0) * (+CFG.COMMISSION_PCT||15) / 100); };
   $('#af').onsubmit = e=>{ e.preventDefault();
     const shop = b.order_id ? null : ($('#a_s').value || null);
     if (!b.order_id && !shop && !confirm('Darzi nahi chuna — sirf qeemat/rider save karein?')) return;
