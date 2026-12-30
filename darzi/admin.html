@@ -48,7 +48,7 @@ if (!CFG.SUPABASE_URL || !window.supabase){ document.getElementById('app').inner
 const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const emailOf = p => 'p' + normPhone(p) + '@darzi.kaprasilai.pk';
 
-const A = { shops:[], bookings:[], riders:[], special:null, money:[], moneyErr:null, auto:null, strong:true, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
+const A = { shops:[], bookings:[], riders:[], special:null, steps:true, money:[], moneyErr:null, auto:null, strong:true, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
 
 async function boot(){
   const { data } = await sb.auth.getSession();
@@ -65,6 +65,7 @@ async function boot(){
   const rm = await sb.rpc('admin_money');
   const ra = await sb.rpc('admin_auto_approve');
   const rs4 = await sb.rpc('admin_special');
+  A.steps = !(await sb.rpc('my_ks_orders')).error;   // false = 05_steps.sql abhi nahi chali
   A.special = rs4.error ? null : (rs4.data || []);   // null = 04_special.sql abhi nahi chali
   A.auto = ra.error ? null : (ra.data||[])[0] || null;
   A.strong = !!(data.session.user.user_metadata||{}).strong_pw;
@@ -242,12 +243,28 @@ function naapText(b){
   return mode + (k.length ? ': ' + k.map(x=>x+' '+n[x]).join(', ') : '');
 }
 
+// Ab kis ki baari hai. Aik qadam poora hue baghair agla nahi khulta.
+function baari(b){
+  const pr = b.rider_pickup_name, dr = b.rider_drop_name, d = b.shop_name || 'Darzi';
+  switch (b.status){
+    case 'new': return 'Aap manzoor karein. Tab tak darzi ya rider ko kuch nahi jata.';
+    case 'confirmed': return !b.shop_name ? 'Aap darzi chunein.' : !b.pickup ? `Gahak kapra ${d} ko de, phir darzi kaam shuru kare.` : pr ? `Rider ${pr} gahak se kapra uthaye. Darzi abhi kaam shuru nahi kar sakta.` : 'Pick-up rider chunein.';
+    case 'pickup': return `Rider ${pr||''} kapra ${d} ko de.`;
+    case 'at_tailor': return `${d} cutting shuru kare.`;
+    case 'stitching': return `${d} suit tayyar kare.`;
+    case 'ready': return !b.pickup ? 'Gahak darzi se suit le jaye.' : dr ? `Rider ${dr} darzi se suit uthaye.` : 'Drop rider chunein.';
+    case 'out_for_delivery': return `Rider ${dr||''} gahak ko suit de.`;
+  }
+  return '';
+}
+
 function bCard(b){
   const [t,c] = BST[b.status] || [b.status,''];
   return `<div class="card">
     <div class="row"><div class="grow"><div class="title">${esc(b.code)} · ${esc(b.item)} × ${b.qty}</div>
       <div class="muted small">${new Date(b.created_at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div>
       <span class="pill ${c}">${t}</span></div>
+    ${baari(b) && A.steps ? `<div class="banner warn"><b>Ab:</b> ${esc(baari(b))}</div>` : ''}
     <div class="kv">
       <span>Gahak</span><span>${esc(b.cust_name)} · <a class="link" href="tel:${esc(b.cust_phone)}">${esc(b.cust_phone)}</a> · <a class="link" href="https://wa.me/${waNum(b.cust_phone)}" target="_blank" rel="noopener">WA</a></span>
       <span>Pata</span><span>${esc(b.address)}${b.area?', '+esc(b.area):''}</span>
@@ -262,7 +279,8 @@ function bCard(b){
       ${b.admin_notes?`<span>Admin note</span><span>${esc(b.admin_notes)}</span>`:''}
     </div>
     <div class="actions">
-      ${!['delivered','cancelled'].includes(b.status)?`<button class="btn sm" data-bact="assign" data-id="${b.id}">Darzi / Rider / Qeemat</button>`:''}
+      ${b.status==='new' && !b.shop_id && A.steps?`<button class="btn sm" data-bact="approve" data-id="${b.id}">Manzoor karein</button>`:''}
+      ${!['delivered','cancelled'].includes(b.status)?`<button class="btn sm ${b.status==='new' && A.steps?'ghost':''}" data-bact="assign" data-id="${b.id}">Darzi / Rider / Qeemat</button>`:''}
       <button class="btn sm wa" data-bact="wa" data-id="${b.id}">Gahak ko message</button>
       ${!['delivered','cancelled'].includes(b.status)?`<button class="btn sm ghost" data-bact="status" data-id="${b.id}">Status</button>`:''}
       ${b.status==='delivered' && b.shop_id?`<button class="btn sm ghost" data-bact="hold" data-id="${b.id}">${b.payout_hold?'Darzi ki payment chhorein':'Darzi ki payment rokein'}</button>`:''}
@@ -277,10 +295,19 @@ async function bUpd(args, msg){
 }
 
 function bAct(a, b){
+  if (a==='approve') return approve(b);
   if (a==='assign') return assignSheet(b);
   if (a==='wa') return bMsgSheet(b);
   if (a==='status') return statusSheet(b);
   if (a==='hold') return (async()=>{ const r = await sb.rpc('admin_hold_payout', {p_booking:b.id, p_hold:!b.payout_hold}); if (r.error) return toast(r.error.message); toast(b.payout_hold?'Payment chhor di':'Payment rok di'); boot(); })();
+}
+
+// Aik button: system darzi (gahak ki pasand pehle) aur pick-up rider khud chun leta hai
+async function approve(b){
+  if (!confirm(`${b.code} manzoor karein? Darzi aur rider ko abhi order chala jayega.`)) return;
+  const r = await sb.rpc('admin_approve_booking', { p_id:b.id });
+  if (r.error) return toast(r.error.message);
+  toast(r.data==='no_tailor' ? 'Abhi koi darzi khali nahi. "Darzi / Rider / Qeemat" se khud chunein.' : 'Manzoor. Order darzi aur rider ko chala gaya'); boot();
 }
 
 /* ---------- MONEY ---------- */
@@ -339,11 +366,11 @@ function assignSheet(b){
       </div>
       <div class="muted small">Gahak dega: silai + delivery. KS fee darzi ki silai mein se aap ka hissa (darzi se hisaab).</div>
       <label for="a_due">Darzi delivery ki tareekh</label><input id="a_due" type="date" value="${new Date(Date.now()+7*864e5).toISOString().slice(0,10)}" ${b.order_id?'disabled':''}>
-      <div class="grid2">
+      <div class="grid2 ${b.pickup?'':'hidden'}">
         <div><label for="a_rp">Pick-up rider</label><select id="a_rp">${rOpt(b.rider_pickup)}</select></div>
         <div><label for="a_rd">Drop rider</label><select id="a_rd">${rOpt(b.rider_drop)}</select></div>
       </div>
-      ${!riders.length?'<div class="banner warn small">Koi approved rider nahi — Riders tab dekhein.</div>':''}
+      ${b.pickup && !riders.length?'<div class="banner warn small">Koi approved rider nahi — Riders tab dekhein.</div>':''}
       <label for="a_n">Admin note</label><input id="a_n" maxlength="300" value="${esc(b.admin_notes||'')}">
       <div class="actions"><button class="btn grow">Save — darzi ko bhej dein</button><button type="button" class="btn ghost" onclick="closeSheet()">Wapas</button></div>
     </form>`);
@@ -358,13 +385,14 @@ function assignSheet(b){
 }
 
 function statusSheet(b){
-  const steps = ['new','confirmed','pickup','at_tailor','stitching','ready','out_for_delivery','delivered','cancelled'];
+  const steps = ['new','confirmed','pickup','at_tailor','stitching','ready','out_for_delivery','delivered','cancelled'].filter(s=>b.pickup || s===b.status || !['pickup','at_tailor','out_for_delivery'].includes(s));
   sheet(`<h2>${esc(b.code)} — status</h2>
-    <p class="muted small">Aam tor par status khud badalta hai (rider aur darzi ke button se). Yahan sirf zaroorat par badlein.</p>
+    <p class="muted small">Aam tor par status khud badalta hai (rider aur darzi ke button se). Yahan sirf tab badlein jab koi button dabana bhool gaya ho. ${A.steps?'Darzi ki app bhi isi ke mutabiq badal jati hai.':''}</p>
     <div class="chips" style="flex-wrap:wrap">${steps.map(s=>`<button class="chip ${b.status===s?'on':''}" data-s="${s}">${BST[s][0]}</button>`).join('')}</div>
     <button class="btn ghost block" style="margin-top:10px" onclick="closeSheet()">Wapas</button>`);
   document.querySelectorAll('[data-s]').forEach(x=>x.onclick=()=>{
     if (x.dataset.s==='cancelled' && !confirm(b.code+' cancel karein?')) return;
+    if (x.dataset.s==='delivered' && !confirm(b.code+': suit gahak ko mil gaya aur poore paise ('+rs(total(b))+') le liye gaye?')) return;
     bUpd({ p_id:b.id, p_status:x.dataset.s }, 'Status: '+BST[x.dataset.s][0]);
   });
 }

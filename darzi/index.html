@@ -110,13 +110,15 @@ const api = {
   async signOut(){ S.authMode = 'login'; if (!LIVE){ const s=demoState(); s.session=false; demo.save(s); return; } await sb.auth.signOut(); },
   async loadAll(){
     if (!LIVE){ const s=demoState(); return { shop:s.shop, customers:s.customers, orders:s.orders }; }
-    const [a,b,c] = await Promise.all([
+    const [a,b,c,k] = await Promise.all([
       sb.from('shops').select('*').maybeSingle(),
       sb.from('customers').select('*').order('name'),
-      sb.from('orders').select('*').order('created_at',{ascending:false})
+      sb.from('orders').select('*').order('created_at',{ascending:false}),
+      sb.rpc('my_ks_orders')
     ]);
     for (const r of [a,b,c]) if (r.error) throw new Error(r.error.message);
-    return { shop:a.data, customers:b.data||[], orders:c.data||[] };
+    // Kapra Silai ke har order ka asal qadam (rider / admin ke saath). Ghalti par pichla rakho, taala na khule.
+    return { shop:a.data, customers:b.data||[], orders:c.data||[], ks: k.error ? S.ks : Object.fromEntries((k.data||[]).map(x=>[x.order_id, x])) };
   },
   async insert(table, row){
     if (!LIVE){
@@ -153,12 +155,12 @@ const api = {
 };
 
 /* ---------- state ---------- */
-const S = { shop:null, customers:[], orders:[], tab:'orders', filter:'active', q:'', authMode:'login' };
+const S = { shop:null, customers:[], orders:[], ks:{}, tab:'orders', filter:'active', q:'', authMode:'login' };
 const cust = id => S.customers.find(c=>c.id===id) || {name:'(gahak delete)', phone:''};
 
 async function refresh(){
   const d = await api.loadAll();
-  S.shop = d.shop; S.customers = d.customers; S.orders = d.orders;
+  S.shop = d.shop; S.customers = d.customers; S.orders = d.orders; S.ks = d.ks || {};
 }
 
 async function boot(){
@@ -354,7 +356,7 @@ function render(){
 
 function renderOrders(){
   const t = today(), tom = addDays(t,1);
-  const active = S.orders.filter(o=>o.status!=='delivered');
+  const active = S.orders.filter(o=>o.status!=='delivered' && !cancelled(o));
   const dueSoon = active.filter(o=>o.due_date && o.due_date<=tom);
   const ready = active.filter(o=>o.status==='ready');
   const baqaya = S.orders.reduce((s,o)=>s+due(o),0);
@@ -389,12 +391,31 @@ function renderOrders(){
 const isKS = o => /^KapraSilai KS-/.test(o.notes||'');
 const ksCode = o => (/KS-\d+/.exec(o.notes||'')||[''])[0];
 // Rider wala order: "De diya" rider ki delivery se khud lagta hai
-const byRider = o => isKS(o) && !/Gahak kapra khud laye/.test(o.notes);
-const naye = () => S.orders.filter(o=>isKS(o) && o.status==='received').length;
+const byRider = o => isKS(o) && (S.ks[o.id] ? S.ks[o.id].pickup : !/Gahak kapra khud laye/.test(o.notes));
+const cancelled = o => (S.ks[o.id]||{}).status === 'cancelled';
+const naye = () => S.orders.filter(o=>isKS(o) && o.status==='received' && !cancelled(o)).length;
+// Jab kaam darzi ke haath mein na ho: kis ka intezar hai (database bhi yehi rokta hai)
+function rukawat(o){
+  const k = S.ks[o.id], r = k && k.rider ? 'Rider '+k.rider : 'Rider';
+  if (cancelled(o)) return 'Yeh order cancel ho gaya hai. Is par kaam na karein.';
+  if (o.status==='delivered' || !byRider(o)) return '';
+  if (k && ['new','confirmed'].includes(k.status)) return `Kapra abhi gahak ke paas hai. ${r} kapra le kar aayega, phir aap ka kaam khulega.`;
+  if (k && k.status==='pickup') return `${r} kapra le kar aa raha hai. Kapra milne par rider se kahein ke apni app mein "Darzi ko de diya" dabaye.`;
+  if (k && k.status==='out_for_delivery') return `${r} suit le gaya hai. Gahak ko milte hi order mukammal ho jayega.`;
+  if (o.status==='ready') return `Suit tayyar rakhein. ${r} aa kar le jayega.`;
+  return '';
+}
+// Darzi ab kis kis qadam par ja sakta hai: aik aage, ya ghalti se dabaya to aik peeche
+function qadam(o){
+  if (!isKS(o)) return STATUSES.map(s=>s.k);
+  const band = rukawat(o), back = {stitching:'cutting', ready:'stitching'}[o.status];
+  if (o.status==='delivered' || (band && !(o.status==='ready' && (S.ks[o.id]||{}).status!=='out_for_delivery' && !cancelled(o)))) return [o.status];
+  return STATUSES.map(s=>s.k).filter(k => k===o.status || k===back || (k===nextSt(o.status) && !band));
+}
 function orderCard(o){
-  const c = cust(o.customer_id), n = nextSt(o.status), ks = isKS(o), wait = byRider(o) && o.status==='ready';
-  const late = o.status!=='delivered' && o.due_date && o.due_date < today(), at = STATUSES.findIndex(s=>s.k===o.status);
-  return `<div class="card ${ks && o.status==='received' ? 'naya' : ''}">
+  const c = cust(o.customer_id), n = nextSt(o.status), ks = isKS(o), wait = ks ? rukawat(o) : '', off = cancelled(o);
+  const late = o.status!=='delivered' && !off && o.due_date && o.due_date < today(), at = STATUSES.findIndex(s=>s.k===o.status);
+  return `<div class="card ${ks && o.status==='received' && !off ? 'naya' : ''}">
     <div class="row">
       ${KSArt.item(o.item)}
       <div class="grow">
@@ -402,14 +423,14 @@ function orderCard(o){
         <div class="muted">${esc(o.item)} × ${o.qty}${ks?' · <span style="white-space:nowrap">'+ksCode(o)+'</span>':''}</div>
         <div class="muted">Delivery: <span class="${late?'late':''}">${fmtDate(o.due_date)}${late?' (late)':''}</span></div>
       </div>
-      <span class="pill s-${o.status}">${ks && o.status==='received' ? 'Naya order' : stTitle(o.status)}</span>
+      <span class="pill s-${off ? 'delivered' : o.status}">${off ? 'Cancel' : ks && o.status==='received' ? 'Naya order' : stTitle(o.status)}</span>
     </div>
     <div class="safar" aria-hidden="true">${STATUSES.map((s,i)=>`<i class="${i<=at?'ho':''}"></i>`).join('')}</div>
     <div class="row small num" style="margin-top:8px">
-      ${ks ? `<span class="grow">Kapra Silai ka order</span><b>Aap ko milenge ${rs(o.price)}</b>`
+      ${ks ? `<span class="grow">Kapra Silai ka order</span><b>${byRider(o) ? 'Aap ko milenge' : 'Gahak se lein'} ${rs(o.price)}</b>`
         : `<span class="grow">Kul ${rs(o.price)} · Advance ${rs(o.advance)}</span><b class="${due(o)?'late':''}">Baqaya ${rs(due(o))}</b>`}
     </div>
-    ${wait ? '<div class="banner warn">Suit tayyar rakhein. Rider aa kar le jayega.</div>' : ''}
+    ${wait ? `<div class="banner ${off ? 'bad' : 'warn'}">${esc(wait)}</div>` : ''}
     <div class="actions">
       ${n && !wait ? `<button class="btn sm grow" data-next="${o.id}">${stTitle(n)}${KSArt.icon('arrow-right')}</button>` : ''}
       ${c.phone ? `<button class="btn sm wa" data-wa="${o.id}">WhatsApp</button>` : ''}
@@ -419,8 +440,8 @@ function orderCard(o){
 }
 // KapraSilai ke order mein kapra aane se pehle kaam shuru na ho, warna rider ka pick-up ruk jata hai
 async function kapraAaya(o, to){
-  if (!byRider(o) || o.status!=='received' || to==='received') return true;
-  return KSApps.ask({ title:'Kapra aap ke paas aa gaya?', text:'Rider kapra de jaye, us ke baad hi Cutting dabayein.', yes:'Haan, aa gaya', no:'Abhi nahi' });
+  if (!isKS(o) || o.status!=='received' || to==='received') return true;
+  return KSApps.ask({ title:'Kapra aap ke paas aa gaya?', text:(byRider(o) ? 'Rider' : 'Gahak') + ' kapra de jaye, us ke baad hi Cutting dabayein.', yes:'Haan, aa gaya', no:'Abhi nahi' });
 }
 
 function bindOrderCards(){
@@ -436,7 +457,7 @@ function bindOrderCards(){
       } else await api.update('orders', o.id, {status:n});
       await refresh(); renderOrders();
       if (n==='ready' && cust(o.customer_id).phone) { toast('Tayyar! Gahak ko WhatsApp par bata dein'); }
-    }catch(x){ toast(x.message); b.disabled=false; }
+    }catch(x){ toast(x.message); b.disabled=false; if (isKS(o)) refresh().then(renderOrders).catch(()=>{}); }
   });
   document.querySelectorAll('[data-wa]').forEach(b=>b.onclick=()=>sendWA(S.orders.find(x=>x.id===b.dataset.wa)));
   document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>orderDetail(b.dataset.open));
@@ -537,21 +558,22 @@ function orderDetail(id){
   const o = S.orders.find(x=>x.id===id); if(!o) return;
   const c = cust(o.customer_id);
   sheet(`
-    <div class="row"><h2 class="grow">Order #${o.order_no}</h2><span class="pill s-${o.status}">${stTitle(o.status)}</span></div>
+    <div class="row"><h2 class="grow">Order #${o.order_no}</h2><span class="pill s-${cancelled(o) ? 'delivered' : o.status}">${cancelled(o) ? 'Cancel' : stTitle(o.status)}</span></div>
     <div class="muted">${esc(c.name)} ${c.phone?'· '+esc(c.phone):''}</div>
     <div class="card" style="margin-top:12px">
       <div>${esc(o.item)} × ${o.qty}</div>
       <div class="muted small">Delivery: ${fmtDate(o.due_date)} · Likha: ${fmtDate((o.created_at||'').slice(0,10))}</div>
       ${o.notes?`<div style="margin-top:6px">${esc(o.notes)}</div>`:''}
-      <div class="row num" style="margin-top:8px">${isKS(o) ? `<span class="grow">Aap ko milenge</span><b>${rs(o.price)}</b>` : `<span class="grow">Kul ${rs(o.price)} · Advance ${rs(o.advance)}</span><b class="${due(o)?'late':''}">Baqaya ${rs(due(o))}</b>`}</div>
+      <div class="row num" style="margin-top:8px">${isKS(o) ? `<span class="grow">${byRider(o) ? 'Aap ko milenge' : 'Gahak se lein'}</span><b>${rs(o.price)}</b>` : `<span class="grow">Kul ${rs(o.price)} · Advance ${rs(o.advance)}</span><b class="${due(o)?'late':''}">Baqaya ${rs(due(o))}</b>`}</div>
     </div>
     ${naapBlock(c)}
+    ${isKS(o) && rukawat(o) ? `<div class="banner ${cancelled(o) ? 'bad' : 'warn'}">${esc(rukawat(o))}</div>` : ''}
     <label>Status</label>
-    <div class="chips">${STATUSES.filter(s=>!(byRider(o) && s.k==='delivered' && o.status!=='delivered')).map(s=>`<button class="chip ${o.status===s.k?'on':''}" data-st="${s.k}">${s.t}</button>`).join('')}</div>
+    <div class="chips">${STATUSES.filter(s=>qadam(o).includes(s.k)).map(s=>`<button class="chip ${o.status===s.k?'on':''}" data-st="${s.k}">${s.t}</button>`).join('')}</div>
     ${due(o)>0 && !isKS(o) ? `<form id="payF" class="row" style="margin-top:6px"><input id="payA" type="number" min="1" max="${due(o)}" placeholder="Raqam mili (Rs)" inputmode="numeric" aria-label="Payment"><button class="btn">Jama</button></form>` : ''}
     <div class="actions">
       ${c.phone?'<button class="btn wa" id="dw">WhatsApp</button>':''}
-      <button class="btn ghost" id="de">Badlein</button>
+      ${isKS(o) ? '' : '<button class="btn ghost" id="de">Badlein</button>'}
       <button class="btn ghost" id="dn">Naap</button>
       ${isKS(o) ? '' : '<button class="btn danger" id="dd">Delete</button>'}
     </div>`);
@@ -559,7 +581,7 @@ function orderDetail(id){
   if ($('#payF')) $('#payF').onsubmit = async e=>{ e.preventDefault(); const a=parseInt($('#payA').value||'0',10); if(a<=0) return;
     try{ await api.update('orders',o.id,{advance:Math.min(o.price, (o.advance||0)+a)}); await refresh(); render(); orderDetail(id); toast(rs(a)+' jama ho gaye'); }catch(x){toast(x.message);} };
   if ($('#dw')) $('#dw').onclick = ()=>sendWA(o);
-  $('#de').onclick = ()=>orderForm(o);
+  if ($('#de')) $('#de').onclick = ()=>orderForm(o);
   $('#dn').onclick = ()=>customerForm(c);
   if ($('#dd')) $('#dd').onclick = async()=>{ if(!await KSApps.ask({ title:'Order #'+o.order_no+' delete karein?', text:'Yeh wapas nahi aayega.', yes:'Delete karein', danger:true })) return;
     try{ await api.remove('orders',o.id); await refresh(); closeSheet(); render(); toast('Delete ho gaya'); }catch(x){toast(x.message);} };
@@ -606,7 +628,7 @@ function customerDetail(id){
       ${c.phone?`<a class="btn wa" style="text-decoration:none" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener">WhatsApp</a>`:''}
     </div>
     <h3 class="sec">Orders (${os.length})</h3>
-    ${os.map(o=>`<div class="card row" data-open="${o.id}" style="cursor:pointer"><div class="grow">#${o.order_no} · ${esc(o.item)} × ${o.qty}<div class="muted small">${fmtDate(o.due_date)} · ${isKS(o) ? 'Aap ko milenge '+rs(o.price) : 'Baqaya '+rs(due(o))}</div></div><span class="pill s-${o.status}">${stTitle(o.status)}</span></div>`).join('') || '<div class="muted">Koi order nahi</div>'}
+    ${os.map(o=>`<div class="card row" data-open="${o.id}" style="cursor:pointer"><div class="grow">#${o.order_no} · ${esc(o.item)} × ${o.qty}<div class="muted small">${fmtDate(o.due_date)} · ${isKS(o) ? (byRider(o)?'Aap ko milenge ':'Gahak se lein ')+rs(o.price) : 'Baqaya '+rs(due(o))}</div></div><span class="pill s-${o.status}">${stTitle(o.status)}</span></div>`).join('') || '<div class="muted">Koi order nahi</div>'}
     ${os.some(isKS) ? '' : '<div class="actions"><button class="btn danger" id="cd">Gahak delete</button></div>'}`);
   $('#cn').onclick = ()=>orderForm(null, id);
   $('#ce').onclick = ()=>customerForm(c);
@@ -739,7 +761,7 @@ function exportCSV(){
 if (LIVE) KSApps.live(async ()=>{
   if (!S.shop) return true;
   const u = await api.session(); if (!u) return true;
-  const old = new Set(S.orders.map(o=>o.id)), sig = () => JSON.stringify([S.orders, S.customers, S.shop]), was = sig();
+  const old = new Set(S.orders.map(o=>o.id)), sig = () => JSON.stringify([S.orders, S.customers, S.shop, S.ks]), was = sig();
   await refresh();
   if (!S.shop || sig()===was) return true;
   const fresh = S.orders.filter(o=>!old.has(o.id) && isKS(o));

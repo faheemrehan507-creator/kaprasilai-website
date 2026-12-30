@@ -91,6 +91,9 @@ const FLOW = [
   ['out_for_delivery','Rider raste mein hai'],
   ['delivered','Aap ko mil gaya']
 ];
+// Gahak khud darzi ke paas jaye to rider wale qadam nahi hote (delivery_fee 0 hoti hai)
+const KHUD = { confirmed:'Confirm — kapra darzi ko de aayein', ready:'Tayyar — darzi se le jayein' };
+const flowOf = b => +b.delivery_fee > 0 ? FLOW : FLOW.filter(f=>!['pickup','at_tailor','out_for_delivery'].includes(f[0]) || f[0]===b.status).map(f=>[f[0], KHUD[f[0]]||f[1]]);
 const MY_KEY = 'ks_my_bookings', IC = KSArt.icon;
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch(e){ return d; } };
 const myList = () => store(MY_KEY, []);
@@ -262,7 +265,7 @@ async function lookup(code, phone){
 }
 function seen(b){ // halat badli to ghanti
   const was = last[b.code]; last[b.code] = b.status;
-  if (was && was !== b.status) { KSApps.chime(); toast((FLOW.find(f=>f[0]===b.status)||[0,'Order update hua'])[1]); }
+  if (was && was !== b.status) { KSApps.chime(); toast((flowOf(b).find(f=>f[0]===b.status)||[0,'Order update hua'])[1]); }
 }
 let toastT; function toast(m){ let t=$('#toast'); if(!t){t=document.createElement('div');t.id='toast';t.className='toast';t.setAttribute('role','status');document.body.appendChild(t);} t.textContent=m; t.classList.remove('hidden'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.add('hidden'),4000); }
 
@@ -270,7 +273,7 @@ let toastT; function toast(m){ let t=$('#toast'); if(!t){t=document.createElemen
 let mineNow = [];
 function drawMine(){
   const el = $('#mera'); if (!el) return;
-  el.innerHTML = mineNow.map(b=>{ const i = FLOW.findIndex(f=>f[0]===b.status); return `<button type="button" class="mera" data-m="${esc(b.code)}">${KSArt.item(b.item)}<span class="grow"><b>${esc(b.code)}</b> · ${esc(FLOW[i][1])}<span class="safar">${FLOW.map((f,j)=>`<i class="${j<=i?'ho':''}"></i>`).join('')}</span></span>${IC('chevron-right')}</button>`; }).join('');
+  el.innerHTML = mineNow.map(b=>{ const FLOW = flowOf(b), i = FLOW.findIndex(f=>f[0]===b.status); return `<button type="button" class="mera" data-m="${esc(b.code)}">${KSArt.item(b.item)}<span class="grow"><b>${esc(b.code)}</b> · ${esc(FLOW[i][1])}<span class="safar">${FLOW.map((f,j)=>`<i class="${j<=i?'ho':''}"></i>`).join('')}</span></span>${IC('chevron-right')}</button>`; }).join('');
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ const m = myList().find(x=>x.code===b.dataset.m); tab='track'; renderTrack(m.code, m.phone); scrollTo(0,0); });
 }
 async function refresh(){
@@ -288,7 +291,7 @@ async function refresh(){
 
 function trackCard(b){
   if (b.status==='cancelled') return `<div class="card"><b>${esc(b.code)}</b> — yeh order cancel ho gaya.</div>`;
-  const i = FLOW.findIndex(f=>f[0]===b.status);
+  const FLOW = flowOf(b), i = FLOW.findIndex(f=>f[0]===b.status);
   return `<div class="card">
     <div class="row">${KSArt.item(b.item)}<b class="grow title">${esc(b.code)}<br>${esc(b.item)} × ${b.qty}</b></div>
     <div class="muted small">${b.shop_name?'Darzi: '+esc(b.shop_name)+' · ':''}Update: ${fmtDT(b.updated_at)}</div>
