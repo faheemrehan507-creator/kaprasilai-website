@@ -44,9 +44,10 @@ a{color:inherit}
 /* Darwaza */
 .hero{position:relative;background:var(--lapis-deep);color:#fff;text-align:center;overflow:hidden}
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(55% 60% at 50% 62%,#2a4db0 0,transparent 100%)}
-.hero:after{content:"";position:absolute;inset:0;background:url(/img/jaal.svg) center top/96px;opacity:.17;-webkit-mask:linear-gradient(#000 20%,transparent 95%);mask:linear-gradient(#000 20%,transparent 95%)}
+.hero:after{content:"";position:absolute;inset:0;background:url(/img/chaadar.svg) center top/192px;opacity:.42;-webkit-mask:radial-gradient(ellipse 48% 330px at 50% 240px,rgba(0,0,0,.14) 62%,#000 100%);mask:radial-gradient(ellipse 48% 330px at 50% 240px,rgba(0,0,0,.14) 62%,#000 100%)}
 .hero>*{position:relative;z-index:1}
 .hero .ur{display:block;white-space:nowrap;font-size:clamp(34px,min(11.4vw,8.2vw + 12px),96px);line-height:1.9;padding-top:.24em;margin-bottom:.12em;color:var(--zari-lt)}
+.hero .bazaar{display:inline-block;margin:14px 0 16px;padding:6px 20px;border-radius:99px;background:#fff;color:var(--lapis-deep);font:700 clamp(16px,1.7vw,20px)/1.4 var(--body)}
 .hero h1{font:700 clamp(23px,3vw,34px)/1.25 var(--head);text-wrap:balance}
 .hero p{max-width:44em;margin:10px auto 0;color:#d5ddf3;text-wrap:pretty}
 .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:24px 0 30px}
@@ -149,7 +150,7 @@ footer a{display:inline-flex;align-items:center;gap:9px;text-decoration:none;pad
   .tabs a{display:grid;justify-items:center;gap:2px;padding:9px 2px 8px;font-size:13px;font-weight:600;text-decoration:none;color:#465068} .tabs .ico{font-size:18px}
   .tabs .mid{color:var(--lapis)} .tabs .mid span{margin-top:-24px;width:52px;height:52px;border-radius:50%;background:var(--lapis);color:var(--zari-lt);display:grid;place-items:center;box-shadow:0 0 0 3px #fff,0 0 0 5px var(--zari)} .tabs .mid .ico{font-size:20px}
 }
-@media(max-width:520px){.sr{flex-direction:column-reverse;align-items:flex-start;gap:2px;margin-bottom:26px}.sr .ur{font-size:27px;line-height:1.9}.cta .btn{flex:1 1 100%}.top .in{gap:12px}.logo{font-size:21px}.haveli{width:690px}}
+@media(max-width:520px){.sr{flex-direction:column-reverse;align-items:flex-start;gap:2px;margin-bottom:26px}.sr .ur{font-size:27px;line-height:1.9}.cta .btn{flex:1 1 100%}.top .in{gap:12px}.logo{font-size:21px}.haveli{width:690px}.hero:after{background-size:136px;opacity:.4;-webkit-mask:linear-gradient(rgba(0,0,0,.4) 440px,#000 520px);mask:linear-gradient(rgba(0,0,0,.4) 440px,#000 520px)}}
 </style>
 </head>
 <body>
@@ -163,6 +164,7 @@ footer a{display:inline-flex;align-items:center;gap:9px;text-decoration:none;pad
 <div class="hero">
   <div class="in">
     <span class="ur" lang="ur">نفاست ہر ٹانکے میں</span>
+    <div class="bazaar">Multan ka silai bazaar, ab online</div>
     <h1>Kapra aap ka, silai hamari. Ghar baithe.</h1>
     <p>Rider kapra ghar se le jata hai, Multan ka darzi silta hai, aur suit wapas aap ke darwaze par.</p>
     <div class="cta"><a class="btn zari" href="/order/">Silai ka order dein</a><a class="btn line" href="#design">Apna design banayein</a></div>
