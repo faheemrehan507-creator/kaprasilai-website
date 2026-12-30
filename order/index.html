@@ -3,11 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Silai Order — KapraSilai.pk (Layyah)</title>
-<meta name="description" content="Ghar baithe silai: rider kapra le jayega, Layyah ke verified darzi silenge, ghar wapas pahunchayenge.">
+<title>Silai Order — KapraSilai.pk (Multan)</title>
+<meta name="description" content="Ghar baithe silai: rider kapra le jayega, Multan ke verified darzi silenge, ghar wapas pahunchayenge.">
 <meta name="theme-color" content="#065f46">
-<link rel="icon" href="../darzi/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../darzi/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kapra Silai">
 <link rel="stylesheet" href="../darzi/style.css">
 <style>
   .hero{background:linear-gradient(135deg,#064e3b,#047857);color:#fff;padding:22px 18px 26px}
@@ -30,7 +33,7 @@
 <body>
 <div class="hero">
   <div class="wrap" style="padding-bottom:0">
-    <div class="small" style="opacity:.8">KapraSilai.pk · Layyah</div>
+    <div class="small" style="opacity:.8">KapraSilai.pk · Multan</div>
     <h1>Ghar baithe silai karwayein</h1>
     <p>Rider aap ka kapra le jayega, verified darzi silega, aur ghar wapas de jayega.</p>
     <div class="steps"><div><b>📦</b>Rider kapra le jaye</div><div><b>🧵</b>Darzi sile</div><div><b>🏠</b>Ghar delivery</div></div>
@@ -39,7 +42,9 @@
 <div class="wrap" id="app"></div>
 
 <script src="../darzi/config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../lib/supabase.js"></script>
+<script>window.KS_APP = "order";</script>
+<script src="../lib/apps.js"></script>
 <script>
 "use strict";
 const CFG = window.KS_CONFIG || {};
@@ -77,8 +82,9 @@ function shell(inner){
       <button class="chip ${tab==='order'?'on':''}" data-t="order">Naya order</button>
       <button class="chip ${tab==='track'?'on':''}" data-t="track">Order track karein</button>
     </div>${inner}
-    <p class="center small muted" style="margin-top:24px">Darzi hain? <a href="../darzi/" style="color:var(--brand);font-weight:600">Darzi Khata par FREE register karein</a><br>
-    Sawal? <a href="${waAdmin('KapraSilai silai order ke baare mein sawal')}" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600">WhatsApp karein</a></p>`;
+    ${KSApps.button('margin-top:20px')}
+    ${KSApps.links()}
+    <p class="center small muted" style="margin-top:16px">Sawal? <a href="${waAdmin('KapraSilai silai order ke baare mein sawal')}" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600">WhatsApp karein</a></p>`;
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ tab=b.dataset.t; render(); });
 }
 
@@ -112,7 +118,7 @@ function render(err, keep){
       <div><label for="b_phone">Mobile (WhatsApp)</label><input id="b_phone" required inputmode="tel" placeholder="03001234567" value="${esc(v.phone||'')}"></div>
     </div>
     <label for="b_addr">Ghar ka poora pata</label><textarea id="b_addr" required rows="2" maxlength="300" placeholder="Makaan #, gali, mohalla, nishani">${esc(v.addr||'')}</textarea>
-    <label for="b_area">Ilaqa</label><input id="b_area" maxlength="60" placeholder="Misaal: Model Town, Layyah" value="${esc(v.area||'')}">
+    <label for="b_area">Ilaqa</label><input id="b_area" maxlength="60" placeholder="Misaal: Model Town, Multan" value="${esc(v.area||'')}">
     <label class="opt" style="margin-top:12px"><input type="checkbox" id="b_pick" ${v.pick===false?'':'checked'}><span><b>Rider pick & drop</b> — ${rs(FEE)}<br><span class="muted small">Na chunein to kapra khud darzi tak pohanchana hoga</span></span></label>
 
     <div class="card" style="margin-top:14px">
@@ -123,7 +129,7 @@ function render(err, keep){
     </div>
     ${err ? `<div class="banner bad">${esc(err)}</div>` : ''}
     <button class="btn block" style="margin-top:14px;font-size:17px">Order dein</button>
-    <p class="muted small center">Abhi sirf Layyah shehar mein.</p>
+    <p class="muted small center">Abhi sirf Multan shehar mein.</p>
   </form>`);
   const calc = () => {
     const q = Math.max(1, parseInt($('#b_qty').value||'1',10)); const p = (PRICES[$('#b_item').value]||0)*q; const f = $('#b_pick').checked ? FEE : 0;

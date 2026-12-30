@@ -21,5 +21,5 @@ window.KS_CONFIG = {
     "Shalwar Kameez": 1200, "Kurta": 900, "Waistcoat": 1500, "Pant Shirt": 1500,
     "Ladies Suit": 1200, "Bachon ka Suit": 700, "Shirwani": 6000, "Coat": 4500, "Alteration": 200
   },
-  SERVICE_AREAS: ["Layyah Shehar"]
+  SERVICE_AREAS: ["Multan Shehar"]
 };
