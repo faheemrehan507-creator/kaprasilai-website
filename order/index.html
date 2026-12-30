@@ -127,7 +127,6 @@ function render(err){
     <h3 class="sec">2. Naap kaise denge</h3>
     <label class="opt"><input type="radio" name="nm" value="sample" ${v.nm==='sample'?'checked':''}><span><b>Purana suit (sample) rider ko de dunga</b><br><span class="muted small">Sab se aasaan. Darzi usi naap par silega.</span></span></label>
     <label class="opt"><input type="radio" name="nm" value="form" ${v.nm==='form'?'checked':''}><span><b>Naap khud likhunga</b><br><span class="muted small">Inch mein. Agli dafa ke liye yaad rahega.</span></span></label>
-    <label class="opt"><input type="radio" name="nm" value="visit" ${v.nm==='visit'?'checked':''}><span><b>Ghar aa kar naap lein</b></span></label>
     <div id="naapBox" class="grid3 hidden">${NAAP.map(([k,l])=>`<div><label for="n_${k}">${l}</label><input id="n_${k}" inputmode="decimal" maxlength="8" value="${esc((v.naap||{})[k]||'')}"></div>`).join('')}</div>
 
     <h3 class="sec">3. Darzi</h3>
