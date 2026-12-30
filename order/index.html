@@ -6,8 +6,11 @@
 <title>Silai Order — KapraSilai.pk (Layyah)</title>
 <meta name="description" content="Ghar baithe silai: rider kapra le jayega, Layyah ke verified darzi silenge, ghar wapas pahunchayenge.">
 <meta name="theme-color" content="#065f46">
-<link rel="icon" href="../darzi/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../darzi/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kapra Silai">
 <link rel="stylesheet" href="../darzi/style.css">
 <style>
   .hero{background:linear-gradient(135deg,#064e3b,#047857);color:#fff;padding:22px 18px 26px}
@@ -39,7 +42,9 @@
 <div class="wrap" id="app"></div>
 
 <script src="../darzi/config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../lib/supabase.js"></script>
+<script>window.KS_APP = "order";</script>
+<script src="../lib/apps.js"></script>
 <script>
 "use strict";
 const CFG = window.KS_CONFIG || {};
@@ -77,8 +82,9 @@ function shell(inner){
       <button class="chip ${tab==='order'?'on':''}" data-t="order">Naya order</button>
       <button class="chip ${tab==='track'?'on':''}" data-t="track">Order track karein</button>
     </div>${inner}
-    <p class="center small muted" style="margin-top:24px">Darzi hain? <a href="../darzi/" style="color:var(--brand);font-weight:600">Darzi Khata par FREE register karein</a><br>
-    Sawal? <a href="${waAdmin('KapraSilai silai order ke baare mein sawal')}" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600">WhatsApp karein</a></p>`;
+    ${KSApps.button('margin-top:20px')}
+    ${KSApps.links()}
+    <p class="center small muted" style="margin-top:16px">Sawal? <a href="${waAdmin('KapraSilai silai order ke baare mein sawal')}" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600">WhatsApp karein</a></p>`;
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ tab=b.dataset.t; render(); });
 }
 

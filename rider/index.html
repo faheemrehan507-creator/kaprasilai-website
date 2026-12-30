@@ -6,8 +6,11 @@
 <meta name="robots" content="noindex">
 <title>KapraSilai Rider</title>
 <meta name="theme-color" content="#1d4ed8">
-<link rel="icon" href="../darzi/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../darzi/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KS Rider">
 <link rel="stylesheet" href="../darzi/style.css">
 <style>
   header.top{background:#1d4ed8}
@@ -20,7 +23,9 @@
 <body>
 <div id="app"></div>
 <script src="../darzi/config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../lib/supabase.js"></script>
+<script>window.KS_APP = "rider";</script>
+<script src="../lib/apps.js"></script>
 <script>
 "use strict";
 const CFG = window.KS_CONFIG || {};
@@ -53,7 +58,7 @@ async function boot(){
 function renderLogin(err){
   const su = mode==='signup';
   $('#app').innerHTML = `<div class="auth">
-    <img class="logo" src="../darzi/icon.svg" alt="">
+    <img class="logo" src="icon.svg" alt="">
     <h2 class="center" style="margin:6px 0 2px">KapraSilai Rider</h2>
     <p class="center muted" style="margin:0 0 14px">Kapra uthayein, pohanchayein, kamayein</p>
     <div class="chips"><button class="chip ${su?'':'on'}" data-m="login">Login</button><button class="chip ${su?'on':''}" data-m="signup">Naya Rider</button></div>
@@ -62,7 +67,7 @@ function renderLogin(err){
       <label for="l_pin">${su?'Naya PIN (6 hindse) — yaad rakhein':'PIN (6 hindse)'}</label><input id="l_pin" required type="password" inputmode="numeric" maxlength="6" autocomplete="${su?'new-password':'current-password'}">
       ${err?`<div class="banner bad">${esc(err)}</div>`:''}
       <button class="btn block" style="margin-top:14px;background:var(--blue)">${su?'Aage — registration':'Login'}</button>
-    </form></div>`;
+    </form>${KSApps.button()}${KSApps.links()}</div>`;
   document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ mode=b.dataset.m; renderLogin(); });
   $('#lf').onsubmit = async e => { e.preventDefault();
     const p=$('#l_p').value, pin=$('#l_pin').value.trim();
@@ -101,7 +106,7 @@ async function renderRegister(err){
 
 function renderWaiting(){
   const blocked = me.status==='blocked';
-  $('#app').innerHTML = `<div class="auth center"><img class="logo" src="../darzi/icon.svg" alt="">
+  $('#app').innerHTML = `<div class="auth center"><img class="logo" src="icon.svg" alt="">
     <h2>${blocked?'Account band hai':'Registration mil gayi ✓'}</h2>
     <p class="muted">${blocked?'Raabta karein.':'KapraSilai team aap ki CNIC check kar ke approve karegi. Approve hote hi yahan kaam nazar aayega.'}</p>
     <a class="btn wa block" style="display:block;text-decoration:none;margin:12px 0" target="_blank" rel="noopener" href="${adminWA('Rider registration: '+me.name+' ('+me.phone+')')}">WhatsApp par raabta</a>
@@ -129,7 +134,8 @@ async function renderJobs(){
     <h3 class="sec">Abhi karne wale kaam (${now.length})</h3>
     ${now.length ? now.map(card).join('') : '<div class="empty">Abhi koi kaam nahi. Naya kaam aate hi yahan nazar aayega.</div>'}
     ${wait.length ? `<h3 class="sec">Silai ho rahi hai (${wait.length})</h3>${wait.map(card).join('')}` : ''}
-    <button class="btn ghost block" style="margin-top:20px" id="lo">Logout</button>`;
+    ${KSApps.button('margin-top:20px')}
+    <button class="btn ghost block" style="margin-top:12px" id="lo">Logout</button>`;
   $('#lo').onclick = async()=>{ await sb.auth.signOut(); boot(); };
   document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>doStep(jobs.find(j=>j.id===b.dataset.id), b.dataset.step));
 }

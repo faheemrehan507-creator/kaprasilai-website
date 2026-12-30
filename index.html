@@ -48,11 +48,8 @@
   <a href="/order/" style="display:block;background:#b45309;color:#fff;text-align:center;padding:11px 12px;font-weight:800;font-size:16px;text-decoration:none">
     🧵 Ghar baithe silai — Order dein (Layyah) · Rider kapra le jayega →
   </a>
-  <a href="/darzi/" style="display:block;background:#065f46;color:#fff;text-align:center;padding:10px 12px;font-weight:700;font-size:15px;text-decoration:none">
-    🧵 Darzi bhai! Apni dukaan ka hisaab mobile par — <u>Darzi Khata FREE register karein</u> →
-  </a>
-  <a href="/darzi/?install=1" style="display:block;background:#128c7e;color:#fff;text-align:center;padding:8px 12px;font-weight:700;font-size:14px;text-decoration:none">
-    📲 Darzi Khata App Download karein (Android / iPhone)
+  <a href="#apps" onclick="showSection('home');setTimeout(function(){document.getElementById('apps').scrollIntoView({behavior:'smooth'})},50);return false" style="display:block;background:#065f46;color:#fff;text-align:center;padding:10px 12px;font-weight:700;font-size:14px;text-decoration:none">
+    📲 Apps download karein: Gahak · Darzi · Rider (Android / iPhone)
   </a>
 
   <!-- ================= STICKY TOP HEADER ================= -->
@@ -128,7 +125,7 @@
           </div>
           <div>
             <h3 class="font-bold text-base">KapraSilai App</h3>
-            <p class="text-xs text-emerald-200">v5.0 Production • Multan</p>
+            <p class="text-xs text-emerald-200">kaprasilai.pk • Layyah</p>
           </div>
         </div>
         <button onclick="toggleDrawer()" class="p-2 rounded-lg hover:bg-white/10">
@@ -162,30 +159,18 @@
         </button>
       </div>
 
-      <!-- COLLAPSIBLE HIDDEN ADMIN, PARTNER PORTALS & CLOUD TOOLS -->
-      <div class="p-4">
-        <button onclick="toggleAdminMenu()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
-          <span class="flex items-center space-x-2">
-            <i class="fas fa-shield-halved text-emerald-800"></i>
-            <span>Admin, Partner Portals & Cloud Tools</span>
-          </span>
-          <i id="adminChevron" class="fas fa-chevron-down transition-transform duration-200"></i>
-        </button>
-
-        <div id="hiddenAdminSection" class="hidden mt-2 space-y-1.5 pl-2 border-l-2 border-emerald-600">
-          <button onclick="navFromDrawer('admin-cms')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg hover:bg-emerald-50 text-xs font-semibold text-slate-700">
-            <i class="fas fa-chart-pie text-emerald-700 w-4"></i><span>Website Backend CMS & ERP</span>
-          </button>
-          <button onclick="navFromDrawer('darzi-portal')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg hover:bg-emerald-50 text-xs font-semibold text-slate-700">
-            <i class="fas fa-tape text-amber-600 w-4"></i><span>Darzi Partner Portal</span>
-          </button>
-          <button onclick="navFromDrawer('rider-app')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg hover:bg-emerald-50 text-xs font-semibold text-slate-700">
-            <i class="fas fa-motorcycle text-blue-600 w-4"></i><span>Rider Pickup/Delivery App</span>
-          </button>
-          <button onclick="navFromDrawer('cloud-deploy')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg hover:bg-purple-50 text-xs font-semibold text-purple-700">
-            <i class="fab fa-github text-purple-700 w-4"></i><span>GitHub Connect & kaprasilai.pk DNS</span>
-          </button>
-        </div>
+      <!-- The three apps -->
+      <div class="p-4 space-y-1">
+        <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Teen Apps</p>
+          <a href="/order/" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-slate-700 font-medium text-sm">
+            <i class="fas fa-shirt text-amber-700 w-5"></i><span>Kapra Silai (Gahak)</span>
+          </a>
+          <a href="/darzi/" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-slate-700 font-medium text-sm">
+            <i class="fas fa-tape text-emerald-700 w-5"></i><span>Darzi Khata (Darzi)</span>
+          </a>
+          <a href="/rider/" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-slate-700 font-medium text-sm">
+            <i class="fas fa-motorcycle text-blue-600 w-5"></i><span>KapraSilai Rider</span>
+          </a>
       </div>
     </div>
 
@@ -290,6 +275,58 @@
               <p class="text-xs text-slate-500">7-Stage Live Status</p>
             </div>
           </button>
+        </div>
+      </div>
+
+      <!-- The three apps -->
+      <div id="apps" class="max-w-7xl mx-auto px-4 space-y-4" style="scroll-margin-top:80px">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">KapraSilai ki teen apps</h2>
+          <p class="text-xs sm:text-sm text-slate-500">Gahak order deta hai, rider kapra le jata hai, darzi silta hai. Teeno ek hi system se jure hain.</p>
+        </div>
+        <div class="grid md:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 flex flex-col justify-between">
+            <div class="flex items-center gap-3">
+              <img src="/order/icon.svg" alt="" width="56" height="56" class="rounded-xl">
+              <div><p class="text-xs font-bold text-slate-500">Gahak ke liye</p><h3 class="font-extrabold text-lg leading-tight">Kapra Silai</h3></div>
+            </div>
+            <p class="text-sm text-slate-600 mt-3">Ghar baithe silai ka order dein aur track karein.</p>
+            <div class="mt-4 space-y-2 text-sm font-bold text-center">
+              <a href="/order/" class="block emerald-grad text-white py-2.5 rounded-xl">Kholein</a>
+              <div class="grid grid-cols-2 gap-2">
+                <a href="/apk/KapraSilai.apk" download class="block bg-slate-100 text-slate-800 py-2.5 rounded-xl"><i class="fab fa-android mr-1 text-emerald-700"></i>Android</a>
+                <a href="/order/?install=1" class="block bg-slate-100 text-slate-800 py-2.5 rounded-xl"><i class="fab fa-apple mr-1"></i>iPhone</a>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 flex flex-col justify-between">
+            <div class="flex items-center gap-3">
+              <img src="/darzi/icon.svg" alt="" width="56" height="56" class="rounded-xl">
+              <div><p class="text-xs font-bold text-slate-500">Darzi ke liye</p><h3 class="font-extrabold text-lg leading-tight">Darzi Khata</h3></div>
+            </div>
+            <p class="text-sm text-slate-600 mt-3">Orders, naap aur baqaya, sab mobile mein.</p>
+            <div class="mt-4 space-y-2 text-sm font-bold text-center">
+              <a href="/darzi/" class="block emerald-grad text-white py-2.5 rounded-xl">Kholein</a>
+              <div class="grid grid-cols-2 gap-2">
+                <a href="/apk/DarziKhata.apk" download class="block bg-slate-100 text-slate-800 py-2.5 rounded-xl"><i class="fab fa-android mr-1 text-emerald-700"></i>Android</a>
+                <a href="/darzi/?install=1" class="block bg-slate-100 text-slate-800 py-2.5 rounded-xl"><i class="fab fa-apple mr-1"></i>iPhone</a>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-5 flex flex-col justify-between">
+            <div class="flex items-center gap-3">
+              <img src="/rider/icon.svg" alt="" width="56" height="56" class="rounded-xl">
+              <div><p class="text-xs font-bold text-slate-500">Rider ke liye</p><h3 class="font-extrabold text-lg leading-tight">KapraSilai Rider</h3></div>
+            </div>
+            <p class="text-sm text-slate-600 mt-3">Kapra uthane aur pohanchane ke kaam, naqshe ke saath.</p>
+            <div class="mt-4 space-y-2 text-sm font-bold text-center">
+              <a href="/rider/" class="block emerald-grad text-white py-2.5 rounded-xl">Kholein</a>
+              <div class="grid grid-cols-2 gap-2">
+                <a href="/apk/KapraSilaiRider.apk" download class="block bg-slate-100 text-slate-800 py-2.5 rounded-xl"><i class="fab fa-android mr-1 text-emerald-700"></i>Android</a>
+                <a href="/rider/?install=1" class="block bg-slate-100 text-slate-800 py-2.5 rounded-xl"><i class="fab fa-apple mr-1"></i>iPhone</a>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -532,7 +569,10 @@
         </div>
         <button onclick="openBookingModal('Custom Suit Stitching', 2200)" class="gold-grad text-slate-950 font-bold text-xs px-4 py-2 rounded-xl">+ New Order</button>
       </div>
-      <div id="ordersContainer" class="space-y-4"></div>
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 text-center space-y-3">
+        <p class="text-sm text-slate-600">Apna order code aur mobile number likh kar dekhein ke kapra kahan tak pohancha.</p>
+        <a href="/order/?track" class="inline-block emerald-grad text-white font-bold px-6 py-3 rounded-xl text-sm shadow">Order track karein</a>
+      </div>
     </section>
 
     <!-- 7. NOTIFICATIONS SECTION -->
@@ -546,119 +586,16 @@
         </div>
         <button onclick="openBookingModal('Men\'s Shalwar Kameez', 1800)" class="bg-white text-emerald-900 font-bold text-xs px-4 py-2.5 rounded-xl whitespace-nowrap">Claim Offer</button>
       </div>
-      <div class="bg-white p-4 rounded-2xl border text-sm space-y-2">
-        <p class="font-bold text-emerald-800">🚴 Rider Dispatched for Order #KS-9042</p>
-        <p class="text-xs text-slate-500">Rider Muhammad Asif is on the way to Gulgasht Colony, Multan for fabric pickup (OTP: 4829).</p>
-      </div>
     </section>
 
     <!-- 8. ACCOUNT / LOGIN SECTION -->
     <section id="sec-account" class="hidden max-w-md mx-auto px-4 py-8">
-      <div class="bg-white p-6 rounded-3xl shadow-md border space-y-5">
-        <div class="text-center space-y-1">
-          <div class="w-14 h-14 rounded-2xl emerald-grad text-white mx-auto flex items-center justify-center text-2xl font-black shadow">K➰</div>
-          <h2 class="text-xl font-extrabold pt-2">Customer Account</h2>
-          <p class="text-xs text-slate-500">Login with your mobile number (+92)</p>
-        </div>
-        <div class="space-y-3">
-          <div>
-            <label class="text-xs font-bold text-slate-600">Mobile Number</label>
-            <input id="loginPhone" type="tel" value="+92 301 8452910" class="w-full mt-1 p-3 rounded-xl border text-sm font-semibold" />
-          </div>
-          <div>
-            <label class="text-xs font-bold text-slate-600">Password / OTP</label>
-            <input id="loginPass" type="password" value="123456" class="w-full mt-1 p-3 rounded-xl border text-sm font-semibold" />
-          </div>
-          <button onclick="loginUser()" class="w-full emerald-grad text-white font-bold py-3 rounded-xl text-sm shadow">
-            Login / Verify Account
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 9. HIDDEN ADMIN: WEBSITE BACKEND CMS & ERP -->
-    <section id="sec-admin-cms" class="hidden max-w-7xl mx-auto px-4 py-8 space-y-6">
-      <div class="bg-slate-900 text-white p-6 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <span class="bg-emerald-500/20 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full">Admin ERP Console</span>
-          <h2 class="text-2xl font-extrabold mt-1">KapraSilai Backend CMS & Order Dispatch</h2>
-          <p class="text-xs text-slate-400">Manage all customer orders, advance production stages, and onboard new Darzis</p>
-        </div>
-        <button onclick="showSection('home')" class="bg-white/10 hover:bg-white/20 px-4 py-2 rounded-xl text-xs font-bold">Exit Admin</button>
-      </div>
-
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div class="bg-white p-4 rounded-2xl border shadow-xs">
-          <p class="text-xs text-slate-500 font-semibold">Total Orders</p>
-          <p id="kpiOrders" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
-        </div>
-        <div class="bg-white p-4 rounded-2xl border shadow-xs">
-          <p class="text-xs text-slate-500 font-semibold">Gross GMV (PKR)</p>
-          <p id="kpiGMV" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
-        </div>
-        <div class="bg-white p-4 rounded-2xl border shadow-xs">
-          <p class="text-xs text-slate-500 font-semibold">Platform Commission (20%)</p>
-          <p id="kpiComm" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
-        </div>
-        <div class="bg-white p-4 rounded-2xl border shadow-xs">
-          <p class="text-xs text-slate-500 font-semibold">Verified Darzis</p>
-          <p id="kpiTailors" class="text-2xl font-extrabold text-purple-700 mt-1">6</p>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl border shadow-xs overflow-x-auto">
-        <table class="w-full text-left text-xs sm:text-sm">
-          <thead class="bg-slate-50 text-slate-600 uppercase text-[11px]">
-            <tr>
-              <th class="p-3.5">Order ID</th>
-              <th class="p-3.5">Customer & City</th>
-              <th class="p-3.5">Service & Tailor</th>
-              <th class="p-3.5">Total</th>
-              <th class="p-3.5">Current Stage</th>
-              <th class="p-3.5">Action</th>
-            </tr>
-          </thead>
-          <tbody id="adminOrdersTable" class="divide-y"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- 10. HIDDEN ADMIN: DARZI PARTNER PORTAL -->
-    <section id="sec-darzi-portal" class="hidden max-w-5xl mx-auto px-4 py-8 space-y-4">
-      <div class="emerald-grad text-white p-6 rounded-3xl flex justify-between items-center">
-        <div>
-          <h2 class="text-xl font-extrabold">Darzi Partner Portal (Digital Job Cards)</h2>
-          <p class="text-xs text-emerald-100">View customer AI Naap measurements and update stitching status</p>
-        </div>
-        <button onclick="showSection('home')" class="bg-white/10 px-3 py-1.5 rounded-xl text-xs font-bold">Back</button>
-      </div>
-      <div id="darziJobCards" class="grid sm:grid-cols-2 gap-4"></div>
-    </section>
-
-    <!-- 11. HIDDEN ADMIN: RIDER PICKUP/DELIVERY APP -->
-    <section id="sec-rider-app" class="hidden max-w-4xl mx-auto px-4 py-8 space-y-4">
-      <div class="bg-blue-950 text-white p-6 rounded-3xl flex justify-between items-center">
-        <div>
-          <h2 class="text-xl font-extrabold">🚴 KapraSilai Rider Dispatch App</h2>
-          <p class="text-xs text-blue-200">Doorstep fabric pickup & stitched garment delivery routes</p>
-        </div>
-        <button onclick="showSection('home')" class="bg-white/10 px-3 py-1.5 rounded-xl text-xs font-bold">Back</button>
-      </div>
-      <div id="riderTasksList" class="space-y-3"></div>
-    </section>
-
-    <!-- 12. HIDDEN ADMIN: GITHUB & DOMAIN DEPLOYER -->
-    <section id="sec-cloud-deploy" class="hidden max-w-4xl mx-auto px-4 py-8 space-y-4">
-      <div class="bg-white p-6 rounded-3xl border shadow-sm space-y-4">
-        <h2 class="text-xl font-extrabold text-purple-900"><i class="fab fa-github mr-2"></i>kaprasilai.pk Free Hosting & DNS Configuration</h2>
-        <p class="text-xs text-slate-600">Point your WebSouls / Cloudflare DNS for <strong>kaprasilai.pk</strong> to GitHub Pages using these 4 A-Records:</p>
-        <div class="bg-slate-900 text-emerald-400 p-4 rounded-xl font-mono text-xs space-y-1">
-          <div>A Record @ → 185.199.108.153</div>
-          <div>A Record @ → 185.199.109.153</div>
-          <div>A Record @ → 185.199.110.153</div>
-          <div>A Record @ → 185.199.111.153</div>
-          <div>CNAME www → faheemrehan507-creator.github.io</div>
-        </div>
+      <div class="bg-white p-6 rounded-3xl border shadow-sm space-y-3 text-center">
+        <h2 class="text-xl font-extrabold">Aap kaun hain?</h2>
+        <a href="/order/" class="block emerald-grad text-white font-bold py-3 rounded-xl text-sm shadow">Gahak: order dein / track karein</a>
+        <a href="/darzi/" class="block bg-slate-100 text-slate-800 font-bold py-3 rounded-xl text-sm">Darzi: login</a>
+        <a href="/rider/" class="block bg-slate-100 text-slate-800 font-bold py-3 rounded-xl text-sm">Rider: login</a>
+        <p class="text-xs text-slate-500">Gahak ko login ki zaroorat nahi. Order code aur mobile number kaafi hai.</p>
       </div>
     </section>
 
@@ -794,16 +731,6 @@
 
   <!-- ================= FULL-STACK APPLICATION ENGINE (JS) ================= -->
   <script>
-    const STAGES = [
-      "Order Confirmed",
-      "Rider Fabric Picked",
-      "At Darzi Workshop",
-      "Cutting & Naap",
-      "Stitching in Progress",
-      "Quality Check & Steam Press",
-      "Delivered"
-    ];
-
     const SERVICES = [
       { name: "Men's Shalwar Kameez (Single Silai)", price: 1800, fabric: "4.5 Meters", cat: "Men" },
       { name: "Men's Kurta Pajama / Double Silai", price: 2100, fabric: "4.5 Meters", cat: "Men" },
@@ -824,37 +751,6 @@
 
     let activeFilter = 'All';
     let currentBasePrice = 1800;
-    let orders = JSON.parse(localStorage.getItem('ks_orders_v5') || 'null') || [
-      {
-        id: "KS-9042",
-        service: "Men's Shalwar Kameez (Double Silai)",
-        tailor: "Ustad Ghulam Rasool & Sons",
-        city: "Multan",
-        address: "House #42, Block C, Gulgasht Colony, Multan",
-        total: 1800,
-        stageIndex: 4,
-        date: "Oct 17, 2026",
-        otp: "4829"
-      },
-      {
-        id: "KS-9048",
-        service: "Women's 3-Piece Designer Lawn",
-        tailor: "Baji Ayesha Boutique (Female Darzi)",
-        city: "Multan",
-        address: "Street 4, Bosan Road, Multan",
-        total: 2500,
-        stageIndex: 2,
-        date: "Oct 17, 2026",
-        otp: "7310"
-      }
-    ];
-
-    function saveOrders() {
-      localStorage.setItem('ks_orders_v5', JSON.stringify(orders));
-      renderOrders();
-      renderAdmin();
-    }
-
     function toggleDrawer() {
       const dr = document.getElementById('sideDrawer');
       const ov = document.getElementById('drawerOverlay');
@@ -868,20 +764,13 @@
       }
     }
 
-    function toggleAdminMenu() {
-      const sec = document.getElementById('hiddenAdminSection');
-      const chv = document.getElementById('adminChevron');
-      sec.classList.toggle('hidden');
-      chv.classList.toggle('rotate-180');
-    }
-
     function navFromDrawer(secId) {
       toggleDrawer();
       showSection(secId);
     }
 
     function showSection(secId) {
-      const allSecs = ['home','services','tailors','studio','naap','orders','notifications','account','admin-cms','darzi-portal','rider-app','cloud-deploy'];
+      const allSecs = ['home','services','tailors','studio','naap','orders','notifications','account'];
       allSecs.forEach(s => {
         const el = document.getElementById('sec-' + s);
         if (el) el.classList.add('hidden');
@@ -894,7 +783,6 @@
         if (target) target.classList.remove('hidden');
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      renderAdmin();
     }
 
     function renderServices() {
@@ -986,115 +874,6 @@
       return total;
     }
 
-    function confirmBooking() {
-      const service = document.getElementById('modalServiceTitle').textContent;
-      const tailor = document.getElementById('bkTailor').value;
-      const address = document.getElementById('bkAddress').value;
-      const total = updateBookingTotal();
-      const newOrder = {
-        id: "KS-" + Math.floor(1000 + Math.random() * 9000),
-        service,
-        tailor,
-        city: document.getElementById('citySelector').value === 'All' ? 'Multan' : document.getElementById('citySelector').value,
-        address,
-        total,
-        stageIndex: 0,
-        date: "Just Now",
-        otp: String(Math.floor(1000 + Math.random() * 9000))
-      };
-      orders.unshift(newOrder);
-      saveOrders();
-      closeBookingModal();
-      showSection('orders');
-    }
-
-    function renderOrders() {
-      const box = document.getElementById('ordersContainer');
-      box.innerHTML = orders.map((o, idx) => `
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-            <div>
-              <span class="text-xs font-extrabold bg-emerald-100 text-emerald-900 px-2.5 py-1 rounded-md">#${o.id}</span>
-              <h3 class="font-extrabold text-base mt-1">${o.service}</h3>
-              <p class="text-xs text-slate-500">Darzi: <strong>${o.tailor}</strong> • 📍 ${o.address}</p>
-            </div>
-            <div class="text-right">
-              <span class="text-lg font-extrabold text-emerald-900">PKR ${o.total.toLocaleString()}</span>
-              <span class="block text-[11px] text-amber-700 font-bold">Pickup OTP: ${o.otp}</span>
-            </div>
-          </div>
-
-          <!-- 7-Stage Progress Bar -->
-          <div class="grid grid-cols-2 sm:grid-cols-7 gap-2 pt-1">
-            ${STAGES.map((st, sIdx) => `
-              <div class="p-2 rounded-xl text-center border ${sIdx <= o.stageIndex ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold' : 'bg-slate-50 border-slate-200 text-slate-400'} text-[11px]">
-                <div class="text-xs mb-0.5">${sIdx <= o.stageIndex ? '✅' : '⏳'}</div>
-                ${st}
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function advanceOrderStage(idx) {
-      if (orders[idx].stageIndex < STAGES.length - 1) {
-        orders[idx].stageIndex++;
-        saveOrders();
-      }
-    }
-
-    function renderAdmin() {
-      document.getElementById('kpiOrders').textContent = orders.length;
-      const gmv = orders.reduce((acc, o) => acc + o.total, 0);
-      document.getElementById('kpiGMV').textContent = gmv.toLocaleString();
-      document.getElementById('kpiComm').textContent = Math.round(gmv * 0.2).toLocaleString();
-
-      const tbody = document.getElementById('adminOrdersTable');
-      if (tbody) {
-        tbody.innerHTML = orders.map((o, idx) => `
-          <tr>
-            <td class="p-3.5 font-bold text-emerald-900">#${o.id}</td>
-            <td class="p-3.5">${o.city}<br><span class="text-xs text-slate-400">${o.address}</span></td>
-            <td class="p-3.5 font-semibold">${o.service}<br><span class="text-xs text-slate-500">${o.tailor}</span></td>
-            <td class="p-3.5 font-bold">PKR ${o.total.toLocaleString()}</td>
-            <td class="p-3.5"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900">${STAGES[o.stageIndex]}</span></td>
-            <td class="p-3.5">
-              <button onclick="advanceOrderStage(${idx})" class="bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-emerald-700">Next Stage →</button>
-            </td>
-          </tr>
-        `).join('');
-      }
-
-      const darziBox = document.getElementById('darziJobCards');
-      if (darziBox) {
-        darziBox.innerHTML = orders.map((o, idx) => `
-          <div class="bg-white p-4 rounded-2xl border space-y-2">
-            <div class="flex justify-between items-center">
-              <span class="font-extrabold text-emerald-900">#${o.id} • ${o.service}</span>
-              <span class="text-xs bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold">${STAGES[o.stageIndex]}</span>
-            </div>
-            <p class="text-xs text-slate-500">Digital Naap: Length 41.5" | Chest 22.5" | Teera 18" | Sleeves 24.5" | Collar 15.5"</p>
-            <button onclick="advanceOrderStage(${idx})" class="w-full emerald-grad text-white text-xs font-bold py-2 rounded-xl">Update Production Stage →</button>
-          </div>
-        `).join('');
-      }
-
-      const riderBox = document.getElementById('riderTasksList');
-      if (riderBox) {
-        riderBox.innerHTML = orders.map((o, idx) => `
-          <div class="bg-white p-4 rounded-2xl border flex items-center justify-between">
-            <div>
-              <span class="text-xs font-bold text-blue-800">#${o.id} • OTP: ${o.otp}</span>
-              <h4 class="font-extrabold text-sm">${o.address}</h4>
-              <p class="text-xs text-slate-500">Workshop: ${o.tailor} • Status: ${STAGES[o.stageIndex]}</p>
-            </div>
-            <button onclick="advanceOrderStage(${idx})" class="bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl">Verify OTP & Next</button>
-          </div>
-        `).join('');
-      }
-    }
-
     function updateStudio() {
       const c = document.getElementById('stCollar').value;
       const f = document.getElementById('stCuff').value;
@@ -1119,16 +898,9 @@
       alert('💾 Your Digital Naap has been saved to your KapraSilai Cloud Vault!');
     }
 
-    function loginUser() {
-      alert('✅ Logged in successfully as ' + document.getElementById('loginPhone').value);
-      showSection('home');
-    }
-
     // Boot App
     renderServices();
     filterTailors();
-    renderOrders();
-    renderAdmin();
   </script>
 <script>
 /* Asli system se jor: demo booking ki jagah asli order page (kaprasilai.pk/order) */
