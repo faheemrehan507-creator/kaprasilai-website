@@ -74,6 +74,11 @@ const fmtDT = iso => iso ? new Date(iso).toLocaleString('en-GB',{day:'2-digit',m
 const sb = (CFG.SUPABASE_URL && window.supabase) ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{persistSession:false}}) : null;
 const PRICES = CFG.PRICE_FROM || {};
 const ITEMS = Object.keys(PRICES).length ? Object.keys(PRICES) : ['Shalwar Kameez','Kurta','Ladies Suit'];
+const SPECIAL = CFG.SPECIAL_FROM || {};
+let special = {open:false, shops:[]};   // database batata hai: koi Special darzi abhi order le sakta hai?
+const spName = i => 'Special ' + i, spOk = i => special.open && !!SPECIAL[spName(i)];
+const fullItem = d => d.special && spOk(d.item) ? spName(d.item) : d.item;
+const priceOf = d => PRICES[fullItem(d)] || SPECIAL[fullItem(d)] || 0;
 const FEE = +CFG.PICKUP_DROP_FEE || 0;
 const NAAP = [['lambai','Lambai'],['chaati','Chaati'],['kamar','Kamar'],['daman','Daman'],['bazu','Bazu'],['teera','Teera'],['gala','Gala'],['shalwar','Shalwar Lambai'],['paincha','Paincha']];
 const FLOW = [
@@ -122,6 +127,7 @@ function render(err){
   <form id="bf">
     <h3 class="sec">1. Kya silwana hai</h3>
     <div class="kapre" role="radiogroup" aria-label="Kapra">${ITEMS.map(i=>`<label><input type="radio" name="item" value="${esc(i)}" ${v.item===i?'checked':''}>${KSArt.item(i)}${esc(i)}${PRICES[i]?`<small class="num">${rs(PRICES[i])} se</small>`:''}</label>`).join('')}</div>
+    <div id="darja" role="radiogroup" aria-label="Silai ki qisam"></div>
     <div class="row" style="margin-top:16px"><label for="b_qty" class="grow" style="margin:0;font-size:17px;color:var(--ink)">Kitne suit</label>
       <div class="ginti"><button type="button" class="btn ghost" data-q="-1" aria-label="Aik kam">−</button><input id="b_qty" type="number" min="1" max="50" value="${v.qty||1}" inputmode="numeric"><button type="button" class="btn ghost" data-q="1" aria-label="Aik zyada">+</button></div></div>
     <label for="b_notes">Design / tafseel (gala, bazu, jaib, lace)</label>
@@ -134,8 +140,7 @@ function render(err){
     <div id="naapBox" class="grid3 hidden">${NAAP.map(([k,l])=>`<div><label for="n_${k}">${l}</label><input id="n_${k}" inputmode="decimal" maxlength="8" value="${esc((v.naap||{})[k]||'')}"></div>`).join('')}</div>
 
     <h3 class="sec">3. Darzi</h3>
-    <select id="b_shop" aria-label="Darzi"><option value="">Kapra Silai behtareen darzi chun le</option>
-      ${shops.map(s=>`<option value="${s.id}" ${v.shop===s.id?'selected':''}>${esc(s.shop_name)}${s.specialties?' — '+esc(s.specialties):''}</option>`).join('')}</select>
+    <select id="b_shop" aria-label="Darzi"></select>
 
     <h3 class="sec">4. Aap ki maloomat</h3>
     <div class="grid2">
@@ -157,10 +162,25 @@ function render(err){
     <p class="muted small center">Abhi sirf Multan shehar mein.</p>
   </form>${foot()}`, true);
   const item = () => document.querySelector('[name=item]:checked').value, mode = () => document.querySelector('[name=nm]:checked').value;
-  const sync = () => {
-    draft = { item:item(), qty:$('#b_qty').value, notes:$('#b_notes').value, nm:mode(), shop:$('#b_shop').value, name:$('#b_name').value, phone:$('#b_phone').value, addr:$('#b_addr').value, area:$('#b_area').value, pick:$('#b_pick').checked, naap:{} };
+  // Aam / Special ka chunao, aur usi hisaab se darzi ki list
+  drawDarja = () => {
+    const i = draft.item, on = fullItem(draft) !== i;
+    $('#darja').innerHTML = !spOk(i) ? '' : [['', 'Aam silai', PRICES[i], ''], ['1', 'Special silai', SPECIAL[spName(i)], 'Khaas chune hue darzi silenge']]
+      .map(([k,l,p,t])=>`<label class="opt" ${k?'':'style="margin-top:16px"'}><input type="radio" name="darja" value="${k}" ${!!k===on?'checked':''}><span><b>${l}: <span class="num">${rs(p)}</span> se</b>${t?`<br><span class="muted small">${t}</span>`:''}</span></label>`).join('');
+    drawShops();
+  };
+  const drawShops = () => {
+    const on = fullItem(draft) !== draft.item, list = shops.filter(s=>special.shops.includes(s.id)===on), sel = $('#b_shop');
+    sel.innerHTML = '<option value="">Kapra Silai behtareen darzi chun le</option>' + list.map(s=>`<option value="${esc(s.id)}">${esc(s.shop_name)}${s.specialties?' — '+esc(s.specialties):''}</option>`).join('');
+    sel.value = list.some(s=>s.id===draft.shop) ? draft.shop : ''; draft.shop = sel.value;
+  };
+  drawDarja();
+  const sync = e => {
+    const was = draft.item, d0 = document.querySelector('[name=darja]:checked');
+    draft = { special: d0 ? !!d0.value : false, item:item(), qty:$('#b_qty').value, notes:$('#b_notes').value, nm:mode(), shop:$('#b_shop').value, name:$('#b_name').value, phone:$('#b_phone').value, addr:$('#b_addr').value, area:$('#b_area').value, pick:$('#b_pick').checked, naap:{} };
     NAAP.forEach(([k])=>{ const x=$('#n_'+k).value.trim(); if(x) draft.naap[k]=x; });
-    const q = Math.max(1, parseInt(draft.qty||'1',10)), p = (PRICES[draft.item]||0)*q, f = draft.pick ? FEE : 0;
+    if (was !== draft.item) { draft.special = false; drawDarja(); } else if (e && e.target && e.target.name==='darja') drawShops();
+    const q = Math.max(1, parseInt(draft.qty||'1',10)), p = priceOf(draft)*q, f = draft.pick ? FEE : 0;
     $('#t_st').textContent = p ? rs(p)+' se' : '—'; $('#t_pd').textContent = rs(f); $('#t_all').textContent = rs(p+f)+(p?' se':'');
     $('#naapBox').classList.toggle('hidden', draft.nm!=='form');
   };
@@ -171,23 +191,28 @@ function render(err){
   drawMine();
   $('#bf').onsubmit = async e => {
     e.preventDefault(); sync(); const btn = e.target.querySelector('button.zari'); btn.disabled = true; btn.textContent = 'Bhej rahe hain…';
-    const d = draft, phone = normPhone(d.phone);
+    const d = draft, full = fullItem(d), phone = normPhone(d.phone);
     try{
       if (!/^03\d{9}$/.test(phone)) throw new Error('Mobile 03XXXXXXXXX jaisa likhein');
       const naap = d.nm==='form' ? d.naap : {}; if (d.nm==='form') KSStudio.saveNaap(naap);
       // Darzi ko pata chale ke is order mein rider nahi aayega
       const notes = (d.pick ? '' : 'Gahak kapra khud laye aur le jayega. ') + d.notes;
       const { data, error } = await sb.rpc('create_booking', {
-        p_name:d.name, p_phone:phone, p_address:d.addr, p_area:d.area, p_item:d.item,
+        p_name:d.name, p_phone:phone, p_address:d.addr, p_area:d.area, p_item:full,
         p_qty:parseInt(d.qty||'1',10), p_naap:naap, p_naap_mode:d.nm, p_notes:notes, p_pickup:d.pick,
         p_preferred_shop: d.shop || null });
       if (error) throw new Error(/Failed to fetch/i.test(error.message)?'Internet nahi chal raha. Dobara koshish karein.':error.message);
-      const list = myList(); list.unshift({code:data, phone, item:d.item, at:new Date().toISOString()});
+      const list = myList(); list.unshift({code:data, phone, item:full, at:new Date().toISOString()});
       try { localStorage.setItem(MY_KEY, JSON.stringify(list.slice(0,20))); localStorage.setItem('ks_me', JSON.stringify({name:d.name, phone, addr:d.addr, area:d.area})); } catch(x){}
-      KSStudio.clear(); adhoora = false; draft = Object.assign({}, d, {notes:'', qty:1});
-      done(data, d);
-    }catch(x){ render(x.message); }
+      KSStudio.clear(); adhoora = false; draft = Object.assign({}, d, {notes:'', qty:1, special:false});
+      done(data, Object.assign({}, d, {item:full})); loadSpecial();
+    }catch(x){ let m = x.message; if (d.special) { await loadSpecial(); if (!spOk(d.item)) m = 'Special silai ke darzi abhi masroof hain. Aam silai chunein ya WhatsApp par poochein.'; } render(m); }
   };
+}
+let drawDarja = () => {};
+async function loadSpecial(){
+  const r = await sb.rpc('special_silai');
+  special = !r.error && r.data && r.data.open ? { open:true, shops:r.data.shops||[] } : { open:false, shops:(r.data||{}).shops||[] };
 }
 
 function renderDesign(){
@@ -279,8 +304,8 @@ function trackCard(b){
     if (code) renderTrack(code, t.phone || (l ? l.phone : '')); else render();
   } else render();
   if (!sb) return;
-  const r = await sb.rpc('public_shops'); shops = r.data || [];
-  const sel = $('#b_shop'); if (sel) shops.forEach(s=>sel.add(new Option(s.shop_name+(s.specialties?' — '+s.specialties:''), s.id)));
+  const [r] = await Promise.all([sb.rpc('public_shops'), loadSpecial()]); shops = r.data || [];
+  if ($('#bf')) drawDarja();
   refresh(); KSApps.live(refresh, 30000);
 })();
 </script>

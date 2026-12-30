@@ -481,7 +481,7 @@ function orderForm(o, presetCustomer){
         <div><label for="o_cp">Phone</label><input id="o_cp" inputmode="tel" placeholder="03001234567"></div>
       </div>
       <div class="grid2">
-        <div><label for="o_i">Kapra / kaam</label><select id="o_i">${ITEMS.map(i=>`<option ${ (o.item||ITEMS[0])===i?'selected':''}>${i}</option>`).join('')}</select></div>
+        <div><label for="o_i">Kapra / kaam</label><select id="o_i">${(o.item && !ITEMS.includes(o.item) ? [o.item, ...ITEMS] : ITEMS).map(i=>`<option ${ (o.item||ITEMS[0])===i?'selected':''}>${i}</option>`).join('')}</select></div>
         <div><label for="o_q">Tadaad</label><input id="o_q" type="number" min="1" value="${o.qty||1}" inputmode="numeric"></div>
       </div>
       <div class="grid2">
