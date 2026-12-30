@@ -2,6 +2,8 @@
 <html lang="ur-Latn">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://lxeckkachdqyvdklpayv.supabase.co wss://lxeckkachdqyvdklpayv.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Kapra Silai Admin</title>
@@ -45,7 +47,7 @@ if (!CFG.SUPABASE_URL || !window.supabase){ document.getElementById('app').inner
 const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const emailOf = p => 'p' + normPhone(p) + '@darzi.kaprasilai.pk';
 
-const A = { shops:[], bookings:[], riders:[], money:[], moneyErr:null, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
+const A = { shops:[], bookings:[], riders:[], money:[], moneyErr:null, auto:null, strong:true, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
 
 async function boot(){
   const { data } = await sb.auth.getSession();
@@ -60,9 +62,50 @@ async function boot(){
   A.err03 = rb.error ? rb.error.message : (rr.error ? rr.error.message : null);
   A.bookings = rb.data || []; A.riders = rr.data || [];
   const rm = await sb.rpc('admin_money');
+  const ra = await sb.rpc('admin_auto_approve');
+  A.auto = ra.error ? null : (ra.data||[])[0] || null;
+  A.strong = !!(data.session.user.user_metadata||{}).strong_pw;
   A.money = rm.data || []; A.moneyErr = rm.error ? rm.error.message : null;
   render();
 }
+
+const PW_HELP = 'Password kam az kam 10 harf ka ho, harf aur hindse dono, aur aap ka phone number na ho.';
+const strongPw = (v, phone) => v.length >= 10 && /[a-z]/i.test(v) && /\d/.test(v) && !(digits(phone).length > 5 && v.includes(digits(phone).slice(-7)));
+
+function passwordSheet(){
+  sheet(`<h2>Naya admin password</h2><p class="muted small">${PW_HELP} Isay likh kar mehfooz jagah rakhein.</p>
+    <form id="pwf"><label for="pw1">Naya password</label><input id="pw1" type="password" required maxlength="72" autocomplete="new-password">
+      <label for="pw2">Dobara likhein</label><input id="pw2" type="password" required maxlength="72" autocomplete="new-password">
+      <div class="banner bad hidden" id="pwe" role="alert"></div>
+      <div class="actions"><button class="btn grow">Save</button><button type="button" class="btn ghost" onclick="closeSheet()">Wapas</button></div></form>`);
+  $('#pwf').onsubmit = async e=>{ e.preventDefault();
+    const bad = m => { $('#pwe').textContent = m; $('#pwe').classList.remove('hidden'); }, v = $('#pw1').value;
+    const { data } = await sb.auth.getSession(); if (!data.session) return renderLogin();
+    if (!strongPw(v, data.session.user.email)) return bad(PW_HELP);
+    if (v !== $('#pw2').value) return bad('Dono password aik jaise nahi.');
+    const r = await sb.auth.updateUser({ password:v, data:{ strong_pw:true } });
+    if (r.error) return bad(r.error.message);
+    await sb.auth.signOut({ scope:'others' });   // baqi sab phones se admin logout
+    closeSheet(); toast('Naya password lag gaya'); boot();
+  };
+}
+
+// Naye darzi / rider: khud approve hon ya admin dekh kar kare
+function autoBox(k){
+  if (!A.auto) return '';
+  const on = A.auto[k], who = k==='shops' ? 'darzi' : 'rider';
+  return `<div class="card"><div class="row"><span class="grow"><b>Khud-ba-khud approve: ${on?'ON':'OFF'}</b><br><span class="muted small">${on
+    ? `Naya ${who} 10 minute mein khud approve ho jata hai. CNIC asli hai ya nahi, koi check nahi karta.`
+    : `Naya ${who} Pending rahega. Call karein, CNIC dekhein, phir Approve dabayein.`}</span></span>
+    <button class="btn sm ${on?'':'ghost'}" data-auto="${k}">${on?'OFF karein':'ON karein'}</button></div></div>`;
+}
+document.addEventListener('click', async e=>{
+  const b = e.target.closest && e.target.closest('[data-auto]'); if (!b || !A.auto) return;
+  const k = b.dataset.auto; b.disabled = true;
+  const r = await sb.rpc('admin_auto_approve', k==='shops' ? {p_shops:!A.auto.shops} : {p_riders:!A.auto.riders});
+  if (r.error){ b.disabled = false; return toast(r.error.message); }
+  toast('Save ho gaya'); boot();
+});
 
 function renderLogin(err, signedIn){
   const first = A.mode==='signup';
@@ -72,7 +115,7 @@ function renderLogin(err, signedIn){
     ${signedIn ? `<div class="banner bad">${esc(err)}</div><button class="btn ghost block" style="margin-top:12px" id="lo">Logout</button>` : `
     <form id="lf" class="card">
       <label for="l_p">Admin mobile number</label><input id="l_p" required inputmode="tel" placeholder="03XXXXXXXXX" autocomplete="username">
-      <label for="l_pin">${first?'Naya PIN banayein (6 hindse)':'PIN (6 hindse)'}</label><input id="l_pin" required type="password" inputmode="numeric" maxlength="6" autocomplete="${first?'new-password':'current-password'}">
+      <label for="l_pin">${first?'Naya password (kam az kam 10 harf / hindse)':'Password (ya purana PIN)'}</label><input id="l_pin" required type="password" maxlength="72" autocomplete="${first?'new-password':'current-password'}">
       ${err?`<div class="banner bad">${esc(err)}</div>`:''}
       <button class="btn block" style="margin-top:14px">${first?'Admin account banayein':'Login'}</button>
     </form>
@@ -81,12 +124,12 @@ function renderLogin(err, signedIn){
   if (signedIn){ $('#lo').onclick = async()=>{ await sb.auth.signOut(); A.mode='login'; renderLogin(); }; return; }
   $('#sw').onclick = e=>{ e.preventDefault(); A.mode = first?'login':'signup'; renderLogin(); };
   $('#lf').onsubmit = async e=>{
-    e.preventDefault(); const p=$('#l_p').value, pin=$('#l_pin').value.trim();
+    e.preventDefault(); const p=$('#l_p').value, pin=$('#l_pin').value;
     if (!/^03\d{9}$/.test(normPhone(p))) return renderLogin('Number 03XXXXXXXXX jaisa likhein');
-    if (!/^\d{6}$/.test(pin)) return renderLogin('PIN 6 hindson ka');
-    const r = first ? await sb.auth.signUp({ email:emailOf(p), password:pin })
+    if (first && !strongPw(pin, p)) return renderLogin(PW_HELP);
+    const r = first ? await sb.auth.signUp({ email:emailOf(p), password:pin, options:{ data:{ strong_pw:true } } })
                     : await sb.auth.signInWithPassword({ email:emailOf(p), password:pin });
-    if (r.error) return renderLogin(/Invalid/.test(r.error.message)?'Number ya PIN ghalat':/registered|exists/i.test(r.error.message)?'Account pehle se bana hai — Login karein':r.error.message);
+    if (r.error) return renderLogin(/Invalid/.test(r.error.message)?'Number ya password ghalat':/registered|exists/i.test(r.error.message)?'Account pehle se bana hai — Login karein':r.error.message);
     boot();
   };
 }
@@ -97,20 +140,23 @@ const ST = { pending:['Pending','s-stitching'], approved:['Approved','s-ready'],
 
 function render(){
   const nb = A.bookings.filter(b=>b.status==='new').length;
-  const pr = A.riders.filter(r=>r.status==='pending').length;
+  const pr = A.riders.filter(r=>r.status==='pending').length, ps = A.shops.filter(s=>s.status==='pending').length;
   $('#app').innerHTML = `
   <header class="top"><h1>Kapra Silai Admin<div class="sub">${A.shops.length} darzi · ${A.bookings.length} bookings · ${A.riders.length} riders</div></h1>
     <button class="btn sm ghost" style="color:#fff;" id="rf">Refresh</button></header>
   <div class="wrap">
+    ${A.strong ? '' : '<div class="banner warn">Admin ka 6 hindson wala PIN kamzor hai. <a href="#" class="link" data-pw><b>Abhi lamba password lagayein</b></a></div>'}
     <div class="chips" style="margin-top:12px">
       <button class="chip ${A.view==='bookings'?'on':''}" data-v="bookings">Bookings${nb?' ('+nb+' nayi)':''}</button>
-      <button class="chip ${A.view==='shops'?'on':''}" data-v="shops">Darzi</button>
+      <button class="chip ${A.view==='shops'?'on':''}" data-v="shops">Darzi${ps?' ('+ps+' pending)':''}</button>
       <button class="chip ${A.view==='riders'?'on':''}" data-v="riders">Riders${pr?' ('+pr+' pending)':''}</button>
       <button class="chip ${A.view==='money'?'on':''}" data-v="money">Paisa${A.money.filter(m=>m.action!=='none').length?' ('+A.money.filter(m=>m.action!=='none').length+')':''}</button>
     </div>
     <div id="body"></div>
-    <button class="btn ghost block" id="lo" style="margin-top:20px">Logout</button>
+    <button class="btn ghost block" data-pw style="margin-top:20px">Admin password badlein</button>
+    <button class="btn ghost block" id="lo" style="margin-top:10px">Logout</button>
   </div>`;
+  document.querySelectorAll('[data-pw]').forEach(b=>b.onclick=e=>{ e.preventDefault(); passwordSheet(); });
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ A.view=b.dataset.v; A.q=''; render(); });
   $('#rf').onclick = boot;
   $('#lo').onclick = async()=>{ await sb.auth.signOut(); renderLogin(); };
@@ -144,6 +190,7 @@ function renderShops(){
       <div class="stat"><b class="num" style="font-size:17px">${FEES ? rs(expected) : all.reduce((a,s)=>a+(s.orders_30d||0),0)}</b><span>${FEES ? 'Mahana aamdani (approved)' : 'Orders (30 din)'}</span></div>
       <div class="stat"><b class="num" style="font-size:17px">${rs(collected)}</b><span>Ab tak wasool</span></div>
     </div>
+    ${autoBox('shops')}
     ${searchBox('Naam, phone, CNIC, shehar')}
     <div class="chips" style="margin-top:10px">
       ${[['pending','Pending'],...(ANY_FEE?[['due','Fees baqi ('+feeDue.length+')']]:[]),['approved','Approved'],['blocked','Blocked'],['all','Sab']].map(([k,l])=>`<button class="chip ${A.filter===k?'on':''}" data-f="${k}">${l}</button>`).join('')}
@@ -338,6 +385,7 @@ function renderRiders(){
   if (q) list = list.filter(r=>[r.name,r.phone,r.cnic,r.area,r.bike_no].join(' ').toLowerCase().includes(q));
   $('#body').innerHTML = `
     <div class="row small" style="margin:6px 0"><span class="grow muted">Rider app / registration:</span><a class="link" href="/rider/" target="_blank">kaprasilai.pk/rider</a></div>
+    ${autoBox('riders')}
     ${searchBox('Naam, phone, CNIC, bike')}
     ${list.length ? list.map(r=>{ const [t,c]=ST[r.status]||[r.status,'']; return `<div class="card">
       <div class="row"><div class="grow title">${esc(r.name)}</div><span class="pill ${c}">${t}</span></div>
