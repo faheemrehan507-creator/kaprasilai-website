@@ -130,13 +130,13 @@ const STEP = {
 async function renderJobs(){
   $('#app').innerHTML = `<header class="top"><img src="icon.svg" alt="" width="42" height="42"><h1>${esc(me.name)}<div class="sub"><i class="live"></i>Naya kaam khud aata hai</div></h1><button class="btn sm ghost" id="rf">${KSArt.icon('refresh')}Refresh</button></header><div class="kashi"></div>
     <div class="wrap" id="main"><div class="empty">Load ho raha hai…</div></div>`;
-  $('#rf').onclick = renderJobs;
+  $('#rf').onclick = renderJobs; shown = null;
   const r = await sb.rpc('rider_jobs');
   if (r.error){ $('#main').innerHTML = `<div class="banner bad">${esc(/fetch/i.test(r.error.message) ? 'Internet nahi chal raha. Refresh dabayein.' : r.error.message)}</div>`; return; }
   drawJobs(r.data || []);
 }
 
-let shown = [];
+let shown = null;   // null: kaam abhi load nahi hue
 function drawJobs(jobs){
   shown = jobs;
   const now = jobs.filter(j=>j.job!=='wait'), wait = jobs.filter(j=>j.job==='wait');
@@ -196,6 +196,7 @@ KSApps.live(async ()=>{
   const r = await sb.rpc('rider_jobs'); if (r.error) return false;
   const jobs = r.data || [], key = j => j.id + j.job;
   if (JSON.stringify(jobs) === JSON.stringify(shown) || !$('#main') || $('#ksAsk')) return true;
+  if (!shown) { drawJobs(jobs); return true; }
   const old = new Set(shown.filter(j=>j.job!=='wait').map(key)), fresh = jobs.filter(j=>j.job!=='wait' && !old.has(key(j)));
   drawJobs(jobs);
   if (fresh.length){ KSApps.chime(); toast(fresh.length===1 ? `Naya kaam: ${fresh[0].job==='pickup'?'Pick-up':'Delivery'} ${fresh[0].code}` : fresh.length+' naye kaam aaye'); }

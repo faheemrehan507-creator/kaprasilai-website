@@ -63,7 +63,8 @@ const waNum = p => { const d = normPhone(p); return d.startsWith('0') ? '92'+d.s
 const validPhone = p => /^03\d{9}$/.test(normPhone(p));
 const stTitle = k => (STATUSES.find(s=>s.k===k)||{}).t || k;
 const nextSt = k => { const i = STATUSES.findIndex(s=>s.k===k); return i>=0 && i<STATUSES.length-1 ? STATUSES[i+1].k : null; };
-const due = o => Math.max(0, (o.price||0) - (o.advance||0));
+// Gahak par baqaya. Kapra Silai ke order ka paisa gahak rider ko deta hai, darzi ko nahi.
+const due = o => isKS(o) ? 0 : Math.max(0, (o.price||0) - (o.advance||0));
 let toastT;
 function toast(m){ let t=$('#toast'); if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t);} t.textContent=m; t.classList.remove('hidden'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.add('hidden'),2600); }
 function uid(){ return (crypto.randomUUID ? crypto.randomUUID() : 'id-'+Date.now()+'-'+Math.random().toString(16).slice(2)); }
@@ -164,7 +165,7 @@ async function boot(){
     if (!S.shop) return renderProfile('create');
     if (!S.shop.cnic) return renderProfile('complete');
     if (S.shop.status === 'blocked') return renderBlocked();
-    render();
+    render(); scrollTo(0,0);
   }catch(e){ renderAuth(friendlyErr(e.message)); }
 }
 
@@ -600,7 +601,7 @@ function customerDetail(id){
       ${c.phone?`<a class="btn wa" style="text-decoration:none" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener">WhatsApp</a>`:''}
     </div>
     <h3 class="sec">Orders (${os.length})</h3>
-    ${os.map(o=>`<div class="card row" data-open="${o.id}" style="cursor:pointer"><div class="grow">#${o.order_no} · ${esc(o.item)} × ${o.qty}<div class="muted small">${fmtDate(o.due_date)} · Baqaya ${rs(due(o))}</div></div><span class="pill s-${o.status}">${stTitle(o.status)}</span></div>`).join('') || '<div class="muted">Koi order nahi</div>'}
+    ${os.map(o=>`<div class="card row" data-open="${o.id}" style="cursor:pointer"><div class="grow">#${o.order_no} · ${esc(o.item)} × ${o.qty}<div class="muted small">${fmtDate(o.due_date)} · ${isKS(o) ? 'Aap ko milenge '+rs(o.price) : 'Baqaya '+rs(due(o))}</div></div><span class="pill s-${o.status}">${stTitle(o.status)}</span></div>`).join('') || '<div class="muted">Koi order nahi</div>'}
     <div class="actions"><button class="btn danger" id="cd">Gahak delete</button></div>`);
   $('#cn').onclick = ()=>orderForm(null, id);
   $('#ce').onclick = ()=>customerForm(c);

@@ -22,7 +22,7 @@
 <body>
 <div id="app"></div>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../lib/supabase.js"></script>
 <script>
 "use strict";
 /* Kapra Silai Admin (sirf KapraSilai admin). Data Supabase functions se:
@@ -100,9 +100,9 @@ function render(){
     <button class="btn sm ghost" style="color:#fff;" id="rf">Refresh</button></header>
   <div class="wrap">
     <div class="chips" style="margin-top:12px">
-      <button class="chip ${A.view==='bookings'?'on':''}" data-v="bookings">📦 Bookings${nb?' ('+nb+' nayi)':''}</button>
-      <button class="chip ${A.view==='shops'?'on':''}" data-v="shops">🧵 Darzi</button>
-      <button class="chip ${A.view==='riders'?'on':''}" data-v="riders">🏍️ Riders${pr?' ('+pr+' pending)':''}</button>
+      <button class="chip ${A.view==='bookings'?'on':''}" data-v="bookings">Bookings${nb?' ('+nb+' nayi)':''}</button>
+      <button class="chip ${A.view==='shops'?'on':''}" data-v="shops">Darzi</button>
+      <button class="chip ${A.view==='riders'?'on':''}" data-v="riders">Riders${pr?' ('+pr+' pending)':''}</button>
     </div>
     <div id="body"></div>
     <button class="btn ghost block" id="lo" style="margin-top:20px">Logout</button>
@@ -238,7 +238,7 @@ function assignSheet(b){
       <div class="grid3">
         <div><label for="a_p">Silai (darzi ko)</label><input id="a_p" type="number" min="0" value="${price}"></div>
         <div><label for="a_d">Delivery</label><input id="a_d" type="number" min="0" value="${b.delivery_fee || (b.pickup ? (+CFG.PICKUP_DROP_FEE||0) : 0)}"></div>
-        <div><label for="a_f">KS fee</label><input id="a_f" type="number" min="0" value="${b.platform_fee || Math.round(price*0.1)}"></div>
+        <div><label for="a_f">KS fee</label><input id="a_f" type="number" min="0" value="${b.platform_fee || Math.round(price*0.15)}"></div>
       </div>
       <div class="muted small">Gahak dega: silai + delivery. KS fee darzi ki silai mein se aap ka hissa (darzi se hisaab).</div>
       <label for="a_due">Darzi delivery ki tareekh</label><input id="a_due" type="date" value="${new Date(Date.now()+7*864e5).toISOString().slice(0,10)}" ${b.order_id?'disabled':''}>
