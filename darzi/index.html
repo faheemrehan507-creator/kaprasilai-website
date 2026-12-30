@@ -2,6 +2,8 @@
 <html lang="ur-Latn" data-app="darzi">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://lxeckkachdqyvdklpayv.supabase.co wss://lxeckkachdqyvdklpayv.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kapra Silai Darzi</title>
 <meta name="theme-color" content="#06292d">
@@ -211,6 +213,7 @@ function renderAuth(err){
     try{
       if (!validPhone(phone)) throw new Error('Mobile number 03XXXXXXXXX jaisa likhein');
       if (!/^\d{6}$/.test(pin)) throw new Error('PIN 6 hindson ka hona chahiye');
+      if (!login && KS_WEAK_PIN(pin, phone)) throw new Error('Yeh PIN bohat aasaan hai. 123456 ya apne number ke hindse na likhein.');
       if (login) await api.signIn(phone, pin); else await api.signUp(phone, pin);
       await boot();
     }catch(x){ renderAuth(friendlyErr(x.message)); }
@@ -603,11 +606,11 @@ function customerDetail(id){
     </div>
     <h3 class="sec">Orders (${os.length})</h3>
     ${os.map(o=>`<div class="card row" data-open="${o.id}" style="cursor:pointer"><div class="grow">#${o.order_no} · ${esc(o.item)} × ${o.qty}<div class="muted small">${fmtDate(o.due_date)} · ${isKS(o) ? 'Aap ko milenge '+rs(o.price) : 'Baqaya '+rs(due(o))}</div></div><span class="pill s-${o.status}">${stTitle(o.status)}</span></div>`).join('') || '<div class="muted">Koi order nahi</div>'}
-    <div class="actions"><button class="btn danger" id="cd">Gahak delete</button></div>`);
+    ${os.some(isKS) ? '' : '<div class="actions"><button class="btn danger" id="cd">Gahak delete</button></div>'}`);
   $('#cn').onclick = ()=>orderForm(null, id);
   $('#ce').onclick = ()=>customerForm(c);
   document.querySelectorAll('#sheet [data-open]').forEach(b=>b.onclick=()=>orderDetail(b.dataset.open));
-  $('#cd').onclick = async()=>{ if(!await KSApps.ask({ title:c.name+' delete karein?', text:'Is ke '+os.length+' orders bhi delete honge. Yeh wapas nahi aayenge.', yes:'Delete karein', danger:true })) return;
+  if ($('#cd')) $('#cd').onclick = async()=>{ if(!await KSApps.ask({ title:c.name+' delete karein?', text:'Is ke '+os.length+' orders bhi delete honge. Yeh wapas nahi aayenge.', yes:'Delete karein', danger:true })) return;
     try{ await api.remove('customers',id); await refresh(); closeSheet(); render(); toast('Delete ho gaya'); }catch(x){toast(x.message);} };
 }
 

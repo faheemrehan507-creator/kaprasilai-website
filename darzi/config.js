@@ -27,3 +27,15 @@ window.KS_CONFIG = {
   },
   SERVICE_AREAS: ["Multan Shehar"]
 };
+
+// Hifazat: koi doosri website hamare safhe apne andar (iframe) khol kar logon ko dhoka na de sake.
+if (window.top !== window.self) {
+  document.documentElement.style.display = 'none';
+  try { window.top.location = window.self.location.href; } catch (e) {}
+}
+// Aasaan PIN (123456, 111111, 121212, apne number ke hindse) qabool nahi.
+window.KS_WEAK_PIN = function (pin, phone) {
+  const p = String(pin), up = '01234567890', down = '09876543210';
+  return /^(\d)\1+$/.test(p) || up.includes(p) || down.includes(p) || /^(\d\d)\1\1$/.test(p) || /^(\d{3})\1$/.test(p)
+    || String(phone || '').replace(/\D/g, '').includes(p);
+};

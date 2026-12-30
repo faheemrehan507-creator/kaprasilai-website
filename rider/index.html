@@ -2,6 +2,8 @@
 <html lang="ur-Latn" data-app="rider">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://lxeckkachdqyvdklpayv.supabase.co wss://lxeckkachdqyvdklpayv.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Kapra Silai Rider</title>
@@ -78,6 +80,7 @@ function renderLogin(err){
     const p=$('#l_p').value, pin=$('#l_pin').value.trim();
     if (!/^03\d{9}$/.test(normPhone(p))) return renderLogin('Number 03XXXXXXXXX jaisa likhein');
     if (!/^\d{6}$/.test(pin)) return renderLogin('PIN 6 hindson ka');
+    if (su && KS_WEAK_PIN(pin, p)) return renderLogin('Yeh PIN bohat aasaan hai. 123456 ya apne number ke hindse na likhein.');
     const r = su ? await sb.auth.signUp({ email:emailOf(p), password:pin }) : await sb.auth.signInWithPassword({ email:emailOf(p), password:pin });
     if (r.error) return renderLogin(/Invalid/.test(r.error.message)?'Number ya PIN ghalat':/registered|exists/i.test(r.error.message)?'Yeh number pehle se register hai — Login karein':r.error.message);
     boot(); };
@@ -224,7 +227,7 @@ function card(j){
 async function doStep(j, step){
   let cash = 0;
   if (step==='delivered'){
-    const v = await KSApps.ask({ title:'Gahak se kitne paise liye?', text:`Lene thay ${rs(j.collect)}.`, input:String(j.collect), yes:'Suit de diya', no:'Wapas' });
+    const v = await KSApps.ask({ title:'Gahak se kitne paise liye?', text:`Lene thay ${rs(j.collect)}.\nKam likhenge to baqi raqam aap ke hisaab mein rahegi.`, input:String(j.collect), yes:'Suit de diya', no:'Wapas' });
     if (v===null) return; cash = Math.max(0, parseInt(digits(v)||'0',10));
   } else if (!await KSApps.ask({ title:STEP[j.status][1] + '?', text:`${j.code}, ${j.item} × ${j.qty}`, yes:'Haan', no:'Abhi nahi' })) return;
   const r = await sb.rpc('rider_step', { p_id:j.id, p_step:step, p_cash:cash });
