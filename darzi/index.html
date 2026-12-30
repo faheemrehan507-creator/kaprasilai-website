@@ -28,6 +28,7 @@
    Backend: Supabase (config.js). Config khaali ho to Demo mode.
    ================================================================ */
 const CFG = window.KS_CONFIG || {};
+const FEES = !!CFG.MONTHLY_FEE;
 const LIVE = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase);
 const sb = LIVE ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY) : null;
 
@@ -196,7 +197,7 @@ function renderAuth(err){
       <label for="f_pin">${login ? 'PIN (6 hindse)' : 'Naya PIN banayein (6 hindse) — yaad rakhein'}</label><input id="f_pin" required inputmode="numeric" type="password" pattern="\\d{6}" maxlength="6" autocomplete="${login?'current-password':'new-password'}">
       ${err ? `<div class="banner bad">${esc(err)}</div>` : ''}
       <button class="btn block" style="margin-top:14px">${login ? 'Login' : 'Aage — registration form'}</button>
-      ${login ? '' : '<p class="muted small" style="margin:10px 0 0">30 din free. Phir mahana fees.</p>'}
+      ${login ? '' : `<p class="muted small" style="margin:10px 0 0">${FEES ? '30 din free. Phir mahana fees.' : `Registration free, koi mahana fees nahi. Sirf Kapra Silai se aaye order par ${CFG.COMMISSION_PCT}% commission.`}</p>`}
     </form>
     ${KSApps.button()}
     ${KSApps.links()}
@@ -269,7 +270,7 @@ async function renderProfile(mode, err){
       if (alt && !validPhone(alt)) throw new Error('Doosra number 03XXXXXXXXX jaisa likhein');
       if (!row.shop_name || !row.owner_name || !row.address || !row.city) throw new Error('* wali sab cheezein likhein');
       S.shop = await api.saveShop(row, mode==='create');
-      if (edit){ render(); toast('Save ho gaya'); } else { await boot(); toast('Registration ho gayi! 30 din free.'); }
+      if (edit){ render(); toast('Save ho gaya'); } else { await boot(); toast(FEES ? 'Registration ho gayi! 30 din free.' : 'Registration ho gayi!'); }
     }catch(x){ renderProfile(mode, friendlyErr(x.message)); }
   };
 }
@@ -300,8 +301,8 @@ function showPay(kind){
     <h2>Fees kaise dein</h2>
     <div class="card">
       ${reg ? `<div class="row"><span class="grow">Registration fees (ek dafa)</span><b class="num">${rs(reg)}</b></div>` : ''}
-      <div class="row"><span class="grow">Mahana fees</span><b class="num">${rs(s.monthly_fee)}</b></div>
-      <div class="muted small" style="margin-top:4px">Paid until: ${fmtDate(s.paid_until)}</div>
+      ${FEES ? `<div class="row"><span class="grow">Mahana fees</span><b class="num">${rs(s.monthly_fee)}</b></div>
+      <div class="muted small" style="margin-top:4px">Paid until: ${fmtDate(s.paid_until)}</div>` : ''}
     </div>
     <h3 class="sec">In mein se kisi account par bhejein</h3>
     ${accs.length ? accs.map(a=>`<div class="card"><div class="title">${esc(a.method)}</div><div class="num" style="font-size:18px">${esc(a.number)}</div><div class="muted small">${esc(a.title||'')}</div></div>`).join('') : '<div class="card muted">Account ki maloomat ke liye WhatsApp karein.</div>'}
@@ -315,7 +316,7 @@ function showPay(kind){
 function subBanner(){
   if (!LIVE) return '<div class="banner demo">Demo mode — data sirf isi phone mein hai.</div>';
   if (!S.shop) return '';
-  const left = Math.round((new Date(S.shop.paid_until+'T00:00:00') - new Date(today()+'T00:00:00'))/86400000);
+  const left = !FEES ? Infinity : Math.round((new Date(S.shop.paid_until+'T00:00:00') - new Date(today()+'T00:00:00'))/86400000);
   const pay = ` <a href="#" onclick="showPay();return false;"><b>Fees kaise dein</b></a>`;
   let out = '';
   if (S.shop.status === 'pending') out += `<div class="banner warn">Aap ki registration verify ho rahi hai. KapraSilai team jald raabta karegi.</div>`;
@@ -657,9 +658,9 @@ function renderMore(){
     <div class="card">
       <div class="row"><div class="grow title">${esc(s.shop_name||'')}</div><span class="pill ${s.status==='approved'?'s-ready':'s-stitching'}">${s.status==='approved'?'Verified':'Verify ho rahi'}</span></div>
       <div class="muted small" style="margin-top:4px">${esc(s.owner_name||'')} · CNIC ${esc(s.cnic||'—')}<br>${esc(s.address||'')}, ${esc(s.city||'')}<br>Login: ${esc(s.phone||'')}${s.alt_phone?' · '+esc(s.alt_phone):''}${s.specialties?'<br>'+esc(s.specialties):''}</div>
-      ${LIVE?`<div class="small" style="margin-top:8px">Fees ${rs(s.monthly_fee)}/mahina · Paid until <b>${fmtDate(s.paid_until)}</b></div>`:''}
+      ${LIVE&&FEES?`<div class="small" style="margin-top:8px">Fees ${rs(s.monthly_fee)}/mahina · Paid until <b>${fmtDate(s.paid_until)}</b></div>`:''}
       <button class="btn ghost block" id="pedit" style="margin-top:10px">Registration ki maloomat badlein</button>
-      <button class="btn block" style="margin-top:8px" onclick="showPay()">Fees kaise dein</button>
+      ${FEES || regDue() ? '<button class="btn block" style="margin-top:8px" onclick="showPay()">Fees kaise dein</button>' : ''}
     </div>
     ${KSApps.button('margin-bottom:10px')}
     <button class="btn ghost block" id="exp">Backup (CSV) download</button>
