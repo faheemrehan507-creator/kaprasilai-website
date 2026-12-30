@@ -48,6 +48,10 @@
   .tl li.now{color:var(--brand);font-weight:650;font-size:18px} .tl li.now:before{background:var(--zari);width:30px;height:30px;left:-1px;top:-2px;animation:tim 2.2s ease-in-out infinite}
   @keyframes tim{50%{transform:scale(.82) rotate(45deg)}}
   .code{font-size:38px;font-weight:700;letter-spacing:.03em;color:var(--brand)}
+  .pay{border:1.5px solid var(--zari);border-radius:12px;padding:16px;margin-top:16px;background:#fff}
+  .pay h3{margin:0 0 4px;font-size:19px} .pay .kitna{font-size:30px;font-weight:700;color:var(--brand)}
+  .pay .acc{display:flex;align-items:center;gap:10px;background:var(--lapis-soft);border-radius:10px;padding:10px 12px;margin-top:10px}
+  .pay .acc b{display:block;font-size:20px} .pay ol{margin:12px 0 0;padding-left:22px;line-height:1.6;font-size:16px}
   .mera{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--zari);border-radius:12px;padding:11px 14px;margin-top:14px;cursor:pointer}
   .mera .safar{margin:7px 0 0}
 </style>
@@ -80,6 +84,8 @@ const spName = i => 'Special ' + i, spOk = i => special.open && !!SPECIAL[spName
 const fullItem = d => d.special && spOk(d.item) ? spName(d.item) : d.item;
 const priceOf = d => PRICES[fullItem(d)] || SPECIAL[fullItem(d)] || 0;
 const FEE = +CFG.PICKUP_DROP_FEE || 0;
+let pay = null;   // online payment ki settings (database se). null = abhi chalu nahi, purana cash tareeqa
+const advOf = t => Math.min(t, Math.max(+pay.min||0, Math.ceil(t*(+pay.pct||0)/100/50)*50));   // database wala hi hisaab
 const NAAP = [['lambai','Lambai'],['chaati','Chaati'],['kamar','Kamar'],['daman','Daman'],['bazu','Bazu'],['teera','Teera'],['gala','Gala'],['shalwar','Shalwar Lambai'],['paincha','Paincha']];
 const FLOW = [
   ['new','Order mil gaya — confirm ho raha hai'],
@@ -92,6 +98,7 @@ const FLOW = [
   ['delivered','Aap ko mil gaya']
 ];
 // Gahak khud darzi ke paas jaye to rider wale qadam nahi hote (delivery_fee 0 hoti hai)
+const halat = (b, t) => b.status==='new' && b.advance_left>0 ? (b.pay_state==='pending' ? 'Advance check ho raha hai' : 'Order mil gaya, advance bhejein') : t;
 const KHUD = { confirmed:'Confirm — kapra darzi ko de aayein', ready:'Tayyar — darzi se le jayein' };
 const flowOf = b => +b.delivery_fee > 0 ? FLOW : FLOW.filter(f=>!['pickup','at_tailor','out_for_delivery'].includes(f[0]) || f[0]===b.status).map(f=>[f[0], KHUD[f[0]]||f[1]]);
 const MY_KEY = 'ks_my_bookings', IC = KSArt.icon;
@@ -158,7 +165,7 @@ function render(err){
       <div class="row muted"><span class="grow">Silai (andaza)</span><span id="t_st" class="num"></span></div>
       <div class="row muted"><span class="grow">Pick & drop</span><span id="t_pd" class="num"></span></div>
       <div class="total"><span>Andazan kul</span><span id="t_all" class="num"></span></div>
-      <div class="muted small" style="margin-top:6px">Asal qeemat hum call/WhatsApp par confirm karenge. Paise kapra milne par (cash).</div>
+      <div id="t_pay"></div>
     </div>
     ${err ? `<div class="banner bad" role="alert">${esc(err)}</div>` : ''}
     <button class="btn zari block big" style="margin-top:20px">Order dein</button>
@@ -185,6 +192,11 @@ function render(err){
     if (was !== draft.item) { draft.special = false; drawDarja(); } else if (e && e.target && e.target.name==='darja') drawShops();
     const q = Math.max(1, parseInt(draft.qty||'1',10)), p = priceOf(draft)*q, f = draft.pick ? FEE : 0;
     $('#t_st').textContent = p ? rs(p)+' se' : '—'; $('#t_pd').textContent = rs(f); $('#t_all').textContent = rs(p+f)+(p?' se':'');
+    $('#t_pay').innerHTML = pay && p
+      ? `<div class="row" style="margin-top:10px"><span class="grow"><b>Order ke saath advance</b></span><b class="num">${rs(advOf(p+f))}</b></div>
+         <div class="row muted"><span class="grow">Baqi, suit tayyar hone par</span><span class="num">${rs(p+f-advOf(p+f))}</span></div>
+         <div class="muted small" style="margin-top:6px">Dono payment online: Easypaisa, JazzCash ya bank app se. Cash nahi. Account number agle safhe par milega.</div>`
+      : '<div class="muted small" style="margin-top:6px">Asal qeemat hum call/WhatsApp par confirm karenge.'+(pay?'':' Paise kapra milne par (cash).')+'</div>';
     $('#naapBox').classList.toggle('hidden', draft.nm!=='form');
   };
   $('#bf').addEventListener('input', sync); $('#bf').addEventListener('input', ()=>{ adhoora = true; }); $('#bf').addEventListener('change', sync); sync();
@@ -213,6 +225,7 @@ function render(err){
   };
 }
 let drawDarja = () => {};
+async function loadPay(){ const r = await sb.rpc('pay_info'); if (!r.error && r.data && r.data.online) pay = r.data; }
 async function loadSpecial(){
   const r = await sb.rpc('special_silai');
   special = !r.error && r.data && r.data.open ? { open:true, shops:r.data.shops||[] } : { open:false, shops:(r.data||{}).shops||[] };
@@ -230,12 +243,14 @@ function done(code, v){
     <h2 style="margin:6px 0">Order mil gaya!</h2><div class="ur" lang="ur" style="font-size:30px;line-height:2;color:var(--firoza-2)">شکریہ</div>
     <div class="muted">Aap ka order code</div>
     <div class="code">${esc(code)}</div>
-    <p>Hum jald aap ko <b>${esc(normPhone(v.phone))}</b> par call / WhatsApp kar ke qeemat aur rider ka waqt confirm karenge.</p>
+    ${pay ? `<p>Order pakka karne ke liye neeche se advance bhejein. Advance milte hi darzi aur rider lag jate hain.</p><div id="donePay" style="text-align:left;margin-bottom:16px"></div>`
+      : `<p>Hum jald aap ko <b>${esc(normPhone(v.phone))}</b> par call / WhatsApp kar ke qeemat aur rider ka waqt confirm karenge.</p>`}
     <button class="btn block" id="tr">${IC('map-pin')}Order track karein</button>
     <a class="btn wa block" style="margin-top:10px" target="_blank" rel="noopener"
        href="${waAdmin('Assalam o Alaikum, mera KapraSilai order code '+code+' hai ('+v.item+' x '+v.qty+'). Naam: '+v.name)}">${IC('brand-whatsapp')}WhatsApp par confirm karein</a>
   </div>`, true);
   scrollTo(0, 0);
+  if (pay) fetchOne(code, v.phone).then(({data})=>{ const b = (data||[])[0], el = $('#donePay'); if (b && el) { cur = {code, phone:v.phone}; el.innerHTML = payBox(b); } });
   $('#tr').onclick = ()=>{ tab='track'; renderTrack(code, v.phone); scrollTo(0,0); };
 }
 
@@ -261,7 +276,7 @@ async function lookup(code, phone){
   const { data, error } = await fetchOne(code, phone);
   if (!box.isConnected) return;
   if (error || !data || !data.length){ cur = null; box.innerHTML = `<div class="banner bad" style="margin:0 0 12px">${esc(error ? (/fetch/i.test(error.message)?'Internet nahi chal raha. Dobara koshish karein.':error.message) : 'Is code aur number se koi order nahi mila')}</div>`; return; }
-  cur = {code, phone}; seen(data[0]); box.innerHTML = trackCard(data[0]);
+  cur = {code, phone}; seen(data[0]); putCard(box, data[0]);
 }
 function seen(b){ // halat badli to ghanti
   const was = last[b.code]; last[b.code] = b.status;
@@ -273,7 +288,7 @@ let toastT; function toast(m){ let t=$('#toast'); if(!t){t=document.createElemen
 let mineNow = [];
 function drawMine(){
   const el = $('#mera'); if (!el) return;
-  el.innerHTML = mineNow.map(b=>{ const FLOW = flowOf(b), i = FLOW.findIndex(f=>f[0]===b.status); return `<button type="button" class="mera" data-m="${esc(b.code)}">${KSArt.item(b.item)}<span class="grow"><b>${esc(b.code)}</b> · ${esc(FLOW[i][1])}<span class="safar">${FLOW.map((f,j)=>`<i class="${j<=i?'ho':''}"></i>`).join('')}</span></span>${IC('chevron-right')}</button>`; }).join('');
+  el.innerHTML = mineNow.map(b=>{ const FLOW = flowOf(b), i = FLOW.findIndex(f=>f[0]===b.status); return `<button type="button" class="mera" data-m="${esc(b.code)}">${KSArt.item(b.item)}<span class="grow"><b>${esc(b.code)}</b> · ${esc(halat(b, FLOW[i][1]))}<span class="safar">${FLOW.map((f,j)=>`<i class="${j<=i?'ho':''}"></i>`).join('')}</span></span>${IC('chevron-right')}</button>`; }).join('');
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ const m = myList().find(x=>x.code===b.dataset.m); tab='track'; renderTrack(m.code, m.phone); scrollTo(0,0); });
 }
 async function refresh(){
@@ -285,18 +300,69 @@ async function refresh(){
   const got = rs2.filter(r=>!r.error && r.data && r.data.length).map(r=>r.data[0]);
   got.forEach(seen);
   mineNow = got.filter(b=>FLOW.some(f=>f[0]===b.status) && !over(b.status)); drawMine();
-  const c = cur && got.find(b=>b.code===String(cur.code).trim().toUpperCase()); if (c && $('#tres')) $('#tres').innerHTML = trackCard(c);
+  const c = cur && got.find(b=>b.code===String(cur.code).trim().toUpperCase()); if (c && $('#tres')) putCard($('#tres'), c);
   return !rs2.some(r=>r.error);
 }
 
+/* ---------- Online payment: gahak bhejta hai, Transaction ID likhta hai, admin confirm karta hai ---------- */
+function payBox(b){
+  if (b.pay_mode!=='online') return '';
+  const adv = +b.advance_left, left = +b.bill_left, all = left===0;
+  if (all) return `<div class="banner ok" style="margin-top:16px"><b>Poori payment mil gayi: ${rs(b.paid_online)}.</b> Rider ko kuch nahi dena.</div>`;
+  const wa = t => waAdmin('KapraSilai order '+b.code+': '+t);
+  if (b.pay_state==='pending') return `<div class="banner warn" style="margin-top:16px"><b>Aap ki payment check ho rahi hai.</b><br>Confirm hote hi yahan nazar aayega. Aam tor par subah 9 se raat 10 baje ke darmiyan.</div>
+    <a class="btn wa block" style="margin-top:10px" target="_blank" rel="noopener" href="${wa('maine payment bhej di hai. Screenshot bhej raha hoon.')}">${IC('brand-whatsapp')}Screenshot WhatsApp karein</a>`;
+  const due = adv>0 || ['ready','out_for_delivery'].includes(b.status);
+  const got = b.paid_online>0 ? `<div class="banner ok" style="margin-top:16px"><b>${rs(b.paid_online)} mil gaye.</b>${due?'':' Baqi '+rs(left)+' suit tayyar hone par.'}</div>` : '';
+  if (!due) return got;
+  const n = adv>0 ? adv : left;
+  return `${got}${b.pay_state==='rejected' ? `<div class="banner bad" style="margin-top:16px"><b>Pichli payment hamein nahi mili.</b> ${esc(b.pay_note||'Transaction ID dekh kar dobara likhein, ya WhatsApp par raabta karein.')}</div>` : ''}
+  <form class="pay" id="payf" data-code="${esc(b.code)}">
+    <h3>${adv>0?'Advance bhejein':'Baqi payment bhejein'}</h3>
+    <div class="kitna num">${rs(n)}</div>
+    ${adv>0 && left>adv ? `<label class="opt" style="margin-top:10px"><input type="radio" name="amt" value="${adv}" checked><span><b>Sirf advance: ${rs(adv)}</b></span></label>
+      <label class="opt"><input type="radio" name="amt" value="${left}"><span><b>Poore paise abhi: ${rs(left)}</b><br><span class="muted small">Baad mein kuch nahi dena</span></span></label>` : `<input type="hidden" name="amt" value="${n}">`}
+    ${(CFG.PAYMENT_ACCOUNTS||[]).map(a=>`<div class="acc"><span class="grow">${esc(a.method)}<b class="num">${esc(a.number)}</b><span class="small">Naam: ${esc(a.title)}</span></span><button type="button" class="btn sm ghost" data-copy="${esc(digits(a.number))}">Copy</button></div>`).join('')}
+    <ol><li>Easypaisa, JazzCash ya apni bank app kholein aur is number par paise bhejein.</li><li>Bhejne se pehle naam zaroor milayein.</li><li>SMS ya raseed se Transaction ID yahan likhein.</li></ol>
+    <label for="p_tx">Transaction ID</label><input id="p_tx" required maxlength="40" autocomplete="off" autocapitalize="characters" placeholder="Misaal: 12345678901">
+    <label for="p_sn">Kis naam ke account se bheje</label><input id="p_sn" maxlength="60" autocomplete="off">
+    <div class="banner bad hidden" id="p_er" role="alert"></div>
+    <button class="btn zari block" style="margin-top:14px">Maine paise bhej diye</button>
+    <div class="muted small" style="margin-top:10px">${adv>0 ? 'Rider ke kapra uthane se pehle order cancel karein to poora advance wapas.' : 'Payment confirm hote hi rider suit de dega.'} Hum kabhi PIN ya code nahi maangte.</div>
+  </form>`;
+}
+document.addEventListener('click', async e=>{ const b = e.target.closest && e.target.closest('[data-copy]'); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); toast('Number copy ho gaya'); } catch(x){ toast(b.dataset.copy); } });
+document.addEventListener('change', e=>{ if (e.target.name==='amt' && e.target.form && e.target.form.id==='payf') e.target.form.querySelector('.kitna').textContent = rs(e.target.value); });
+document.addEventListener('submit', async e=>{
+  const f = e.target; if (f.id!=='payf') return; e.preventDefault();
+  const at = cur; if (!at) return;
+  const btn = f.querySelector('button.zari'), er = $('#p_er'), say = m => { er.textContent = m; er.classList.remove('hidden'); btn.disabled = false; btn.textContent = 'Maine paise bhej diye'; };
+  btn.disabled = true; btn.textContent = 'Bhej rahe hain…'; er.classList.add('hidden');
+  const amt = f.querySelector('[name=amt]:checked') || f.querySelector('[name=amt]');
+  const { data, error } = await sb.rpc('submit_payment', { p_code:f.dataset.code, p_phone:normPhone(at.phone), p_amount:+amt.value, p_txid:$('#p_tx').value, p_sender:$('#p_sn').value });
+  if (error) return say(/fetch/i.test(error.message) ? 'Internet nahi chal raha. Dobara koshish karein.' : error.message);
+  if (!data.ok) return say(data.error);
+  toast('Shukriya! Hum payment check kar rahe hain'); tab='track'; renderTrack(at.code, at.phone); scrollTo(0,0);
+});
+// Halat badle tabhi dobara banayein, aur likha hua na mite
+let drawn = '';
+function putCard(box, b){
+  const j = JSON.stringify(b); if (drawn===j && box.querySelector('.card')) return;
+  const keep = ['p_tx','p_sn'].map(k=>$('#'+k) ? $('#'+k).value : '');
+  drawn = j; box.innerHTML = trackCard(b);
+  ['p_tx','p_sn'].forEach((k,i)=>{ if ($('#'+k) && keep[i]) $('#'+k).value = keep[i]; });
+}
+
 function trackCard(b){
-  if (b.status==='cancelled') return `<div class="card"><b>${esc(b.code)}</b> — yeh order cancel ho gaya.</div>`;
+  if (b.status==='cancelled') return `<div class="card"><b>${esc(b.code)}</b> — yeh order cancel ho gaya.${b.paid_online>0?`<div class="banner warn">Aap ke ${rs(b.paid_online)} ka hisaab baqi hai. Wapsi ke liye WhatsApp par raabta karein.</div>`:''}</div>`;
   const FLOW = flowOf(b), i = FLOW.findIndex(f=>f[0]===b.status);
   return `<div class="card">
     <div class="row">${KSArt.item(b.item)}<b class="grow title">${esc(b.code)}<br>${esc(b.item)} × ${b.qty}</b></div>
     <div class="muted small">${b.shop_name?'Darzi: '+esc(b.shop_name)+' · ':''}Update: ${fmtDT(b.updated_at)}</div>
     ${b.stitch_price!=null ? `<div class="small" style="margin-top:4px">Qeemat: silai ${rs(b.stitch_price)} + delivery ${rs(b.delivery_fee)} = <b>${rs((b.stitch_price||0)+(b.delivery_fee||0))}</b></div>` : ''}
-    <ul class="tl">${FLOW.map((f,j)=>`<li class="${j<i?'done':j===i?'now':''}">${f[1]}</li>`).join('')}</ul>
+    ${payBox(b)}
+    <ul class="tl">${FLOW.map((f,j)=>`<li class="${j<i?'done':j===i?'now':''}">${j===i ? halat(b, f[1]) : f[1]}</li>`).join('')}</ul>
   </div>`;
 }
 
@@ -307,8 +373,8 @@ function trackCard(b){
     if (code) renderTrack(code, t.phone || (l ? l.phone : '')); else render();
   } else render();
   if (!sb) return;
-  const [r] = await Promise.all([sb.rpc('public_shops'), loadSpecial()]); shops = r.data || [];
-  if ($('#bf')) drawDarja();
+  const [r] = await Promise.all([sb.rpc('public_shops'), loadSpecial(), loadPay()]); shops = r.data || [];
+  if ($('#bf')) { drawDarja(); $('#bf').dispatchEvent(new Event('change')); }
   refresh(); KSApps.live(refresh, 30000);
 })();
 </script>

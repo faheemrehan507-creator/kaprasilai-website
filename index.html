@@ -178,7 +178,7 @@ footer a{display:inline-flex;align-items:center;gap:9px;text-decoration:none;pad
     <li><span class="n" data-i="receipt"></span><h3>Order likhein</h3><p>Kapra, naap aur pata. Do minute ka kaam.</p></li>
     <li><span class="n" data-i="motorbike"></span><h3>Rider aata hai</h3><p>Kapra aur naap ka purana suit le jata hai.</p></li>
     <li><span class="n" data-i="needle-thread"></span><h3>Darzi silta hai</h3><p>Aap har marhala apne phone par dekhte hain.</p></li>
-    <li><span class="n" data-i="home"></span><h3>Suit ghar par</h3><p>Pehle suit dekhein, phir cash dein.</p></li>
+    <li><span class="n" data-i="home"></span><h3>Suit ghar par</h3><p data-online="Pehle suit dekhein, phir baqi payment apne phone se bhejein.">Pehle suit dekhein, phir cash dein.</p></li>
   </ol>
 </div></section>
 
@@ -223,7 +223,7 @@ footer a{display:inline-flex;align-items:center;gap:9px;text-decoration:none;pad
   <div class="sr"><h2>Aam sawal</h2><span class="ur" lang="ur">سوال جواب</span></div>
   <div class="sawal">
     <details><summary>Naap kaise doon?</summary><p>Sab se aasaan: apna purana, theek fitting wala suit rider ko de dein. Ya naap khud likhein.</p></details>
-    <details><summary>Paise kab dene hain?</summary><p>Suit wapas milne par, cash. Qeemat order form mein pehle nazar aa jati hai.</p></details>
+    <details><summary>Paise kab dene hain?</summary><p id="kab" data-online="Thora advance order ke saath, baqi suit ghar aane par. Dono online: Easypaisa, JazzCash ya bank app se. Cash nahi lete. Qeemat order form mein pehle nazar aa jati hai.">Suit wapas milne par, cash. Qeemat order form mein pehle nazar aa jati hai.</p></details>
     <details><summary>Kis shehar mein hain?</summary><p>Abhi sirf Multan mein.</p></details>
     <details><summary>Order dene ke liye account chahiye?</summary><p>Nahi. Sirf naam, mobile number aur pata. Order code se jab chahein order dekh lein.</p></details>
   </div>
@@ -251,6 +251,9 @@ footer a{display:inline-flex;align-items:center;gap:9px;text-decoration:none;pad
   all('[data-mark]').forEach(e => e.outerHTML = A.mark());
   all('[data-ic]').forEach(e => e.outerHTML = A.icon(e.dataset.ic));
   all('[data-i]').forEach(e => e.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><polygon points="${A.star(32,32,32)}" fill="#d6a03c"/><polygon points="${A.star(32,32,29)}" fill="#1d3a8a"/></svg>` + A.icon(e.dataset.i));
+  // Online payment chalu ho (06_payments.sql) to cash wali baat ki jagah online wali
+  if (CFG.SUPABASE_URL) fetch(CFG.SUPABASE_URL + '/rest/v1/rpc/pay_info', { method:'POST', headers:{ apikey:CFG.SUPABASE_ANON_KEY, 'Content-Type':'application/json' }, body:'{}' })
+    .then(r => r.ok ? r.json() : null).then(i => { if (!i || !i.online) return; all('[data-online]').forEach(e => e.textContent = e.dataset.online); $('#kab').textContent = $('#kab').textContent.replace('Thora advance', i.pct + '% advance'); }).catch(() => {});
   if (CFG.ADMIN_WHATSAPP) $('#wa').href = 'https://wa.me/' + CFG.ADMIN_WHATSAPP; else $('#wa').remove();
 
   // Haveli: teen mehrabein

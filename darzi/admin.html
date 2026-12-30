@@ -48,7 +48,7 @@ if (!CFG.SUPABASE_URL || !window.supabase){ document.getElementById('app').inner
 const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const emailOf = p => 'p' + normPhone(p) + '@darzi.kaprasilai.pk';
 
-const A = { shops:[], bookings:[], riders:[], special:null, steps:true, money:[], moneyErr:null, auto:null, strong:true, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
+const A = { pays:null, payset:null, shops:[], bookings:[], riders:[], special:null, steps:true, money:[], moneyErr:null, auto:null, strong:true, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
 
 async function boot(){
   const { data } = await sb.auth.getSession();
@@ -65,6 +65,9 @@ async function boot(){
   const rm = await sb.rpc('admin_money');
   const ra = await sb.rpc('admin_auto_approve');
   const rs4 = await sb.rpc('admin_special');
+  const [rp, rps] = await Promise.all([sb.rpc('admin_payments'), sb.rpc('admin_pay_settings')]);
+  A.pays = rp.error ? null : (rp.data || []);   // null = 06_payments.sql abhi nahi chali
+  A.payset = rps.error ? null : rps.data;
   A.steps = !(await sb.rpc('my_ks_orders')).error;   // false = 05_steps.sql abhi nahi chali
   A.special = rs4.error ? null : (rs4.data || []);   // null = 04_special.sql abhi nahi chali
   A.auto = ra.error ? null : (ra.data||[])[0] || null;
@@ -152,7 +155,7 @@ function render(){
   <div class="wrap">
     ${A.strong ? '' : '<div class="banner warn">Admin ka 6 hindson wala PIN kamzor hai. <a href="#" class="link" data-pw><b>Abhi lamba password lagayein</b></a></div>'}
     <div class="chips" style="margin-top:12px">
-      <button class="chip ${A.view==='bookings'?'on':''}" data-v="bookings">Bookings${nb?' ('+nb+' nayi)':''}</button>
+      <button class="chip ${A.view==='bookings'?'on':''}" data-v="bookings">Bookings${nPay()?' ('+nPay()+' payment)':nb?' ('+nb+' nayi)':''}</button>
       <button class="chip ${A.view==='shops'?'on':''}" data-v="shops">Darzi${ps?' ('+ps+' pending)':''}</button>
       <button class="chip ${A.view==='riders'?'on':''}" data-v="riders">Riders${pr?' ('+pr+' pending)':''}</button>
       <button class="chip ${A.view==='money'?'on':''}" data-v="money">Paisa${A.money.filter(m=>m.action!=='none').length?' ('+A.money.filter(m=>m.action!=='none').length+')':''}</button>
@@ -223,17 +226,18 @@ function renderBookings(){
   if (q) list = list.filter(b=>[b.code,b.cust_name,b.cust_phone,b.area,b.shop_name].join(' ').toLowerCase().includes(q));
   $('#body').innerHTML = `
     <div class="stats four">
-      <div class="stat"><b class="num">${all.filter(b=>b.status==='new').length}</b><span>Nayi (call karni)</span></div>
+      <div class="stat"><b class="num">${all.filter(b=>b.status==='new').length}</b><span>${A.pays?'Nayi':'Nayi (call karni)'}</span></div>
       <div class="stat"><b class="num">${open.length}</b><span>Chal rahi</span></div>
       <div class="stat"><b class="num">${done.length}</b><span>Delivered</span></div>
       <div class="stat"><b class="num" style="font-size:17px">${rs(earn)}</b><span>KapraSilai kamai (15% commission)</span></div>
     </div>
+    ${payList()}
     <div class="row small"><span class="grow muted">Gahak ka order page:</span><a class="link" href="/order/" target="_blank">kaprasilai.pk/order</a></div>
     ${searchBox('Code, gahak, phone, ilaqa, darzi')}
     <div class="chips" style="margin-top:10px">${[['new','Nayi'],['open','Chal rahi'],['ready','Tayyar'],['done','Delivered'],['all','Sab']].map(([k,l])=>`<button class="chip ${A.bfilter===k?'on':''}" data-bf="${k}">${l}</button>`).join('')}</div>
     ${list.length ? list.map(bCard).join('') : '<div class="empty">Koi booking nahi.</div>'}`;
   document.querySelectorAll('[data-bf]').forEach(b=>b.onclick=()=>{A.bfilter=b.dataset.bf; renderBookings();});
-  bindSearch(renderBookings);
+  bindSearch(renderBookings); bindPay();
   document.querySelectorAll('[data-bact]').forEach(b=>b.onclick=()=>bAct(b.dataset.bact, A.bookings.find(x=>x.id===b.dataset.id)));
 }
 
@@ -243,17 +247,90 @@ function naapText(b){
   return mode + (k.length ? ': ' + k.map(x=>x+' '+n[x]).join(', ') : '');
 }
 
+const online = b => b.pay_mode==='online';
+const openPay = b => (A.pays||[]).find(p=>p.booking_id===b.id && p.status==='pending');
+const nPay = () => (A.pays||[]).filter(p=>p.status==='pending').length;
+const nWapas = () => A.bookings.filter(b=>b.refund_due>0).length;
+
+// Gahak ne likha hai ke paise bhej diye. Admin apni Easypaisa app mein dekh kar haan ya nahi karta hai.
+const PK = {advance:'Advance', balance:'Baqi payment', refund:'Wapsi'};
+function payCard(p){
+  return `<div class="card" style="border:2px solid var(--gold)">
+    <div class="row"><div class="grow"><div class="title">${esc(p.code)} · ${PK[p.kind]||''}</div><div class="muted small">${esc(p.cust_name)} · <a class="link" href="tel:${esc(p.cust_phone)}">${esc(p.cust_phone)}</a></div></div><b class="num" style="font-size:22px">${rs(p.amount)}</b></div>
+    <div class="kv"><span>Transaction ID</span><b class="num">${esc(p.txid)}</b>${p.sender?`<span>Bhejne wala</span><span>${esc(p.sender)}</span>`:''}
+      <span>Waqt</span><span>${new Date(p.created_at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</span></div>
+    <div class="actions"><button class="btn sm grow" data-pay="ok" data-id="${p.id}">Paise aa gaye</button><button class="btn sm ghost" data-pay="no" data-id="${p.id}">Nahi aaye</button></div></div>`;
+}
+function payList(){
+  const l = (A.pays||[]).filter(p=>p.status==='pending'), w = A.bookings.filter(b=>b.refund_due>0);
+  return (l.length ? `<h3>Payment check karein (${l.length})</h3><div class="banner warn">Pehle apni Easypaisa app kholein. Raqam aur Transaction ID wahan nazar aaye tab hi haan karein. Screenshot par bharosa na karein.</div>${l.map(payCard).join('')}` : '')
+    + (w.length ? `<h3>Gahak ko wapas karne hain (${w.length})</h3>${w.map(b=>`<div class="card"><div class="row"><div class="grow"><div class="title">${esc(b.code)}</div><div class="muted small">${esc(b.cust_name)} · <a class="link" href="tel:${esc(b.cust_phone)}">${esc(b.cust_phone)}</a></div></div><b class="num">${rs(b.refund_due)}</b></div>
+      <div class="muted small">${b.status==='cancelled'?'Order cancel hua. Kapra uthne se pehle cancel ho to poora advance wapas.':'Gahak ne bill se zyada bheja.'}</div>
+      <div class="actions"><button class="btn sm" data-bact="refund" data-id="${b.id}">Wapas bhej diye</button></div></div>`).join('')}` : '');
+}
+function bindPay(){
+  document.querySelectorAll('[data-pay]').forEach(x=>x.onclick=()=>{ const p = A.pays.find(q=>q.id===x.dataset.id); x.dataset.pay==='ok' ? payOk(p) : payNo(p); });
+}
+function payOk(p){
+  sheet(`<h2>${esc(p.code)}: paise aa gaye?</h2><p class="muted">Easypaisa app mein dekhein: Transaction ID <b class="num">${esc(p.txid)}</b>.</p>
+    <form id="pyf"><label for="py_a">Kitne aaye (Rs)</label><input id="py_a" inputmode="numeric" value="${p.amount}">
+    <div class="muted small" style="margin-top:8px">${p.kind==='advance' && A.steps ? 'Haan karte hi order manzoor ho jayega aur darzi aur rider ko chala jayega.' : 'Haan karte hi gahak aur rider ko payment nazar aa jayegi.'}</div>
+    <div class="actions"><button class="btn grow">Haan, account mein aa gaye</button><button type="button" class="btn ghost" onclick="closeSheet()">Wapas</button></div></form>`);
+  $('#pyf').onsubmit = async e=>{ e.preventDefault();
+    const n = parseInt(digits($('#py_a').value),10); if (!(n>0)) return toast('Raqam likhein');
+    const btn = e.target.querySelector('.btn'); btn.disabled = true;
+    const r = await sb.rpc('admin_payment_decide', { p_id:p.id, p_ok:true, p_amount:n });
+    if (r.error){ btn.disabled = false; return toast(r.error.message); }
+    let msg = 'Payment confirm ho gayi';
+    const b = A.bookings.find(x=>x.id===p.booking_id);
+    if (b && b.status==='new' && A.steps){
+      if (n < b.advance_left) msg = 'Payment likh di. Advance abhi poora nahi hua.';
+      else { const a = await sb.rpc('admin_approve_booking', { p_id:b.id });
+        msg = a.error ? 'Payment confirm. Order: '+a.error.message : a.data==='no_tailor' ? 'Payment confirm. Koi darzi khali nahi, "Darzi / Rider / Qeemat" se khud chunein.' : 'Payment confirm, order darzi aur rider ko chala gaya'; }
+    }
+    closeSheet(); toast(msg); boot();
+  };
+}
+function payNo(p){
+  sheet(`<h2>${esc(p.code)}: paise nahi aaye?</h2><p class="muted">Gahak ko yeh likha nazar aayega aur woh dobara bhej ya likh sakega.</p>
+    <form id="pyf"><label for="py_n">Gahak ke liye baat</label><input id="py_n" maxlength="150" value="Is Transaction ID ki raqam account mein nahi aayi. Number dekh kar dobara likhein.">
+    <div class="actions"><button class="btn grow">Nahi aaye</button><button type="button" class="btn ghost" onclick="closeSheet()">Wapas</button></div></form>`);
+  $('#pyf').onsubmit = async e=>{ e.preventDefault();
+    const r = await sb.rpc('admin_payment_decide', { p_id:p.id, p_ok:false, p_note:$('#py_n').value });
+    if (r.error) return toast(r.error.message); closeSheet(); toast('Gahak ko bata diya gaya'); boot(); };
+}
+// Gahak ne WhatsApp par raseed bheji (kind payment), ya admin ne paise wapas bheje (kind refund)
+function paySheet(b, kind){
+  const back = kind==='refund';
+  sheet(`<h2>${esc(b.code)}: ${back?'paise wapas bhej diye':'payment likhein'}</h2><p class="muted">${back?'Pehle apni app se paise bhejein, phir yahan likhein. Yeh button khud paise nahi bhejta.':'Sirf tab likhein jab paise aap ke account mein aa chuke hon.'}</p>
+    <form id="pyf"><label for="py_a">Raqam (Rs)</label><input id="py_a" inputmode="numeric" value="${back?b.refund_due:(b.advance_left||b.bill_left)}">
+    <label for="py_t">Transaction ID</label><input id="py_t" required maxlength="40">
+    <div class="actions"><button class="btn grow">Save</button><button type="button" class="btn ghost" onclick="closeSheet()">Wapas</button></div></form>`);
+  $('#pyf').onsubmit = async e=>{ e.preventDefault();
+    const r = await sb.rpc('admin_payment_add', { p_booking:b.id, p_kind:kind, p_amount:parseInt(digits($('#py_a').value)||'0',10), p_txid:$('#py_t').value });
+    if (r.error) return toast(r.error.message); closeSheet(); toast('Save ho gaya'); boot(); };
+}
+// Nayi payment aaye to safha khud bata de (rider gahak ke darwaze par intezar kar raha ho sakta hai)
+setInterval(async ()=>{
+  if (document.hidden || !A.pays || $('#sheet') || !$('#body') || document.activeElement.id==='q') return;
+  const r = await sb.rpc('admin_payments'); if (r.error || $('#sheet')) return;
+  const old = new Set(A.pays.filter(p=>p.status==='pending').map(p=>p.id));
+  if ((r.data||[]).some(p=>p.status==='pending' && !old.has(p.id))) { try { navigator.vibrate && navigator.vibrate([180,90,180]); } catch(e){} toast('Nayi payment check karni hai'); boot(); }
+}, 30000);
+
 // Ab kis ki baari hai. Aik qadam poora hue baghair agla nahi khulta.
 function baari(b){
   const pr = b.rider_pickup_name, dr = b.rider_drop_name, d = b.shop_name || 'Darzi';
   switch (b.status){
-    case 'new': return 'Aap manzoor karein. Tab tak darzi ya rider ko kuch nahi jata.';
+    case 'new': if (b.advance_left>0) return openPay(b) ? 'Aap advance check karein (upar "Payment check karein").' : `Gahak advance ${rs(b.advance_left)} bheje. Tab tak darzi ya rider ko kuch nahi jata.`;
+      return 'Aap manzoor karein. Tab tak darzi ya rider ko kuch nahi jata.';
     case 'confirmed': return !b.shop_name ? 'Aap darzi chunein.' : !b.pickup ? `Gahak kapra ${d} ko de, phir darzi kaam shuru kare.` : pr ? `Rider ${pr} gahak se kapra uthaye. Darzi abhi kaam shuru nahi kar sakta.` : 'Pick-up rider chunein.';
     case 'pickup': return `Rider ${pr||''} kapra ${d} ko de.`;
     case 'at_tailor': return `${d} cutting shuru kare.`;
     case 'stitching': return `${d} suit tayyar kare.`;
     case 'ready': return !b.pickup ? 'Gahak darzi se suit le jaye.' : dr ? `Rider ${dr} darzi se suit uthaye.` : 'Drop rider chunein.';
-    case 'out_for_delivery': return `Rider ${dr||''} gahak ko suit de.`;
+    case 'out_for_delivery': if (online(b) && b.bill_left>0) return openPay(b) ? 'Aap baqi payment check karein. Rider gahak ke paas khara ho sakta hai.' : `Gahak baqi ${rs(b.bill_left)} online bheje, phir rider suit de.`;
+      return `Rider ${dr||''} gahak ko suit de.`;
   }
   return '';
 }
@@ -275,12 +352,14 @@ function bCard(b){
       <span>Darzi</span><span>${b.shop_name?esc(b.shop_name)+(b.order_no?' (order #'+b.order_no+')':''):'<b class="late">Abhi nahi diya</b>'}</span>
       <span>Rider</span><span>${b.rider_pickup_name?'Pick: '+esc(b.rider_pickup_name):'Pick: —'} · ${b.rider_drop_name?'Drop: '+esc(b.rider_drop_name):'Drop: —'}</span>
       <span>Qeemat</span><span class="num">${b.stitch_price!=null?'Silai '+rs(b.stitch_price)+' + delivery '+rs(b.delivery_fee)+' = <b>'+rs(total(b))+'</b> · KS fee '+rs(b.platform_fee):'<b class="late">Tay nahi</b>'}</span>
+      ${online(b)?`<span>Payment</span><span class="num">Mili ${rs(b.paid_online)}${b.status==='cancelled'?'':b.bill_left>0?' · <b class="late">Baqi '+rs(b.bill_left)+'</b>':' · <b>Poori</b>'}</span>`:''}
       ${b.cash_collected?`<span>Wasool</span><span class="num">${rs(b.cash_collected)}</span>`:''}
       ${b.admin_notes?`<span>Admin note</span><span>${esc(b.admin_notes)}</span>`:''}
     </div>
     <div class="actions">
-      ${b.status==='new' && !b.shop_id && A.steps?`<button class="btn sm" data-bact="approve" data-id="${b.id}">Manzoor karein</button>`:''}
+      ${b.status==='new' && !b.shop_id && A.steps && !(b.advance_left>0)?`<button class="btn sm" data-bact="approve" data-id="${b.id}">Manzoor karein</button>`:''}
       ${!['delivered','cancelled'].includes(b.status)?`<button class="btn sm ${b.status==='new' && A.steps?'ghost':''}" data-bact="assign" data-id="${b.id}">Darzi / Rider / Qeemat</button>`:''}
+      ${online(b) && b.bill_left>0 && !['delivered','cancelled'].includes(b.status) && !openPay(b)?`<button class="btn sm ghost" data-bact="pay" data-id="${b.id}">Payment likhein</button>`:''}
       <button class="btn sm wa" data-bact="wa" data-id="${b.id}">Gahak ko message</button>
       ${!['delivered','cancelled'].includes(b.status)?`<button class="btn sm ghost" data-bact="status" data-id="${b.id}">Status</button>`:''}
       ${b.status==='delivered' && b.shop_id?`<button class="btn sm ghost" data-bact="hold" data-id="${b.id}">${b.payout_hold?'Darzi ki payment chhorein':'Darzi ki payment rokein'}</button>`:''}
@@ -296,6 +375,8 @@ async function bUpd(args, msg){
 
 function bAct(a, b){
   if (a==='approve') return approve(b);
+  if (a==='pay') return paySheet(b, 'payment');
+  if (a==='refund') return paySheet(b, 'refund');
   if (a==='assign') return assignSheet(b);
   if (a==='wa') return bMsgSheet(b);
   if (a==='status') return statusSheet(b);
@@ -326,11 +407,19 @@ function renderMoney(){
     <div class="actions"><button class="btn sm" data-mact="${m.action==='pay'?'payout':'deposit'}" data-id="${m.id}" data-party="${m.party}" data-amt="${m.amount}">${m.action==='pay'?'Paise bhej diye':'Paise mil gaye'}</button></div>
   </div>`;
   $('#body').innerHTML = `
+    ${payList()}
     <div class="stats"><div class="stat"><b class="num">${rs(sum(pay))}</b><span>Aaj dene hain</span></div>
       <div class="stat"><b class="num">${rs(sum(col))}</b><span>Lene hain</span></div></div>
-    <p class="muted small">Darzi: delivery ke agle din raat 9 baje tak. Rider: cash agle din 12 baje tak, warna naye kaam band. Rider ko hamara qarz Hafte ko.</p>
+    <p class="muted small">Darzi: delivery ke agle din raat 9 baje tak. Rider: kaam ke agle din raat 9 baje tak.${A.pays?' Gahak ke paise seedhe aap ke account mein aate hain.':' Cash agle din 12 baje tak, warna naye kaam band.'}</p>
+    ${A.payset?`<div class="card"><div class="row"><span class="grow"><b>Order ke saath advance: ${A.payset.pct}%</b><br><span class="muted small">Kam az kam ${rs(A.payset.min)}. Badlein to sirf naye orders par lagega.</span></span><button class="btn sm ghost" id="advB">Badlein</button></div></div>`:''}
     <h3>Dene hain</h3>${pay.length?pay.map(row).join(''):'<div class="empty">Kuch nahi.</div>'}
     <h3>Lene hain</h3>${col.length?col.map(row).join(''):'<div class="empty">Kuch nahi.</div>'}`;
+  bindPay(); document.querySelectorAll('[data-bact]').forEach(b=>b.onclick=()=>bAct(b.dataset.bact, A.bookings.find(x=>x.id===b.dataset.id)));
+  if ($('#advB')) $('#advB').onclick = ()=>{
+    sheet(`<h2>Order ke saath advance</h2><form id="adf"><div class="grid2"><div><label for="ad_p">Bill ka kitna % </label><input id="ad_p" inputmode="numeric" value="${A.payset.pct}"></div><div><label for="ad_m">Kam az kam (Rs)</label><input id="ad_m" inputmode="numeric" value="${A.payset.min}"></div></div>
+      <div class="actions"><button class="btn grow">Save</button><button type="button" class="btn ghost" onclick="closeSheet()">Wapas</button></div></form>`);
+    $('#adf').onsubmit = async e=>{ e.preventDefault(); const r = await sb.rpc('admin_pay_settings', { p_pct:parseInt(digits($('#ad_p').value)||'0',10), p_min:parseInt(digits($('#ad_m').value)||'0',10) }); if (r.error) return toast(r.error.message); closeSheet(); toast('Save ho gaya'); boot(); };
+  };
   document.querySelectorAll('[data-mact]').forEach(b=>b.onclick=()=>moneySheet(b.dataset));
 }
 
@@ -392,16 +481,19 @@ function statusSheet(b){
     <button class="btn ghost block" style="margin-top:10px" onclick="closeSheet()">Wapas</button>`);
   document.querySelectorAll('[data-s]').forEach(x=>x.onclick=()=>{
     if (x.dataset.s==='cancelled' && !confirm(b.code+' cancel karein?')) return;
-    if (x.dataset.s==='delivered' && !confirm(b.code+': suit gahak ko mil gaya aur poore paise ('+rs(total(b))+') le liye gaye?')) return;
+    if (x.dataset.s==='delivered' && !confirm(online(b) ? b.code+': suit gahak ko mil gaya?' : b.code+': suit gahak ko mil gaya aur poore paise ('+rs(total(b))+') le liye gaye?')) return;
     bUpd({ p_id:b.id, p_status:x.dataset.s }, 'Status: '+BST[x.dataset.s][0]);
   });
 }
 
 function bMsgSheet(b){
   const link = `https://kaprasilai.pk/order/?track&code=${encodeURIComponent(b.code)}`;
+  const acc = (CFG.PAYMENT_ACCOUNTS||[]).map(a=>`${a.method} ${a.number} (${a.title})`).join(', ');
   const T = {
-    'Order confirm + qeemat': `Assalam o Alaikum ${b.cust_name},\nKapraSilai order ${b.code} (${b.item} x ${b.qty}) confirm hai.\nQeemat: silai ${rs(b.stitch_price||0)} + pick & drop ${rs(b.delivery_fee)} = ${rs(total(b))} (kapra milne par cash).\n${b.pickup?'Rider jald kapra lene aayega'+(b.naap_mode==='sample'?' — sample suit bhi tayyar rakhein':'')+'.':''}\nTrack: ${link}\n— KapraSilai`,
-    'Suit tayyar': `Assalam o Alaikum ${b.cust_name},\nAap ka order ${b.code} tayyar hai! ${b.pickup?'Rider jald ghar pahunchayega.':'Aap darzi se le sakte hain.'} Kul: ${rs(total(b))}.\n— KapraSilai`,
+    ...(online(b) && b.advance_left>0 ? { 'Advance yaad dilayein': `Assalam o Alaikum ${b.cust_name},\nKapraSilai order ${b.code} (${b.item} x ${b.qty}) mil gaya. Kul ${rs(total(b))}.\nOrder shuru karne ke liye advance ${rs(b.advance_left)} yahan bhejein: ${acc}\nPhir Transaction ID is safhe par likhein: ${link}\n— KapraSilai` } : {}),
+    ...(online(b) && !b.advance_left && b.bill_left>0 && ['ready','out_for_delivery'].includes(b.status) ? { 'Baqi payment': `Assalam o Alaikum ${b.cust_name},\nAap ka suit (${b.code}) tayyar hai. Baqi ${rs(b.bill_left)} yahan bhejein: ${acc}\nTransaction ID is safhe par likhein: ${link}\nPayment confirm hote hi suit aap ke hawale. Cash nahi lete.\n— KapraSilai` } : {}),
+    'Order confirm + qeemat': `Assalam o Alaikum ${b.cust_name},\nKapraSilai order ${b.code} (${b.item} x ${b.qty}) confirm hai.\nQeemat: silai ${rs(b.stitch_price||0)} + pick & drop ${rs(b.delivery_fee)} = ${rs(total(b))}${online(b) ? (b.paid_online>0 ? `. Advance ${rs(b.paid_online)} mil gaya, baqi ${rs(b.bill_left)} suit tayyar hone par online` : '') : ' (kapra milne par cash)'}.\n${b.pickup?'Rider jald kapra lene aayega'+(b.naap_mode==='sample'?' — sample suit bhi tayyar rakhein':'')+'.':''}\nTrack: ${link}\n— KapraSilai`,
+    'Suit tayyar': `Assalam o Alaikum ${b.cust_name},\nAap ka order ${b.code} tayyar hai! ${b.pickup?'Rider jald ghar pahunchayega.':'Aap darzi se le sakte hain.'} ${online(b) ? (b.bill_left>0 ? `Baqi online payment: ${rs(b.bill_left)}. ${link}` : 'Payment poori mil chuki hai.') : `Kul: ${rs(total(b))}.`}\n— KapraSilai`,
     'Shukriya (delivered)': `Assalam o Alaikum ${b.cust_name},\nOrder ${b.code} aap tak pahunch gaya. KapraSilai par bharosa karne ka shukriya! Koi shikayat ya mashwara ho to isi number par batayein.\nAgla order: https://kaprasilai.pk/order/\n— KapraSilai`,
     'Rabta nahi ho saka': `Assalam o Alaikum ${b.cust_name},\nAap ke KapraSilai order ${b.code} ke liye call ki thi. Meharbani farma kar waqt bata dein kab baat ho sakti hai.\n— KapraSilai`
   };

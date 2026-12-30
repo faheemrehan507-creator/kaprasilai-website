@@ -22,6 +22,7 @@ header.top .sub{font:400 13px/1.4 var(--body);opacity:.85;display:flex;align-ite
 .banner.demo{background:var(--blue-soft);color:var(--blue)}
 .banner.warn{background:var(--gold-soft);color:var(--gold)}
 .banner.bad{background:var(--red-soft);color:var(--red)}
+.banner.ok{background:#e4f2ea;color:#17593a}
 .banner a{color:inherit}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0;background:var(--card);border:1.5px solid var(--zari);outline:1px solid var(--zari);outline-offset:3px;border-radius:6px}
 .stat{background:none;border:0;border-right:1px solid var(--line);padding:12px 10px;text-align:center;min-width:0}

@@ -392,12 +392,14 @@ const isKS = o => /^KapraSilai KS-/.test(o.notes||'');
 const ksCode = o => (/KS-\d+/.exec(o.notes||'')||[''])[0];
 // Rider wala order: "De diya" rider ki delivery se khud lagta hai
 const byRider = o => isKS(o) && (S.ks[o.id] ? S.ks[o.id].pickup : !/Gahak kapra khud laye/.test(o.notes));
+const ksOnline = o => (S.ks[o.id]||{}).pay_mode === 'online';   // gahak ke paise KapraSilai ke account mein, darzi ko hissa KapraSilai deta hai
 const cancelled = o => (S.ks[o.id]||{}).status === 'cancelled';
 const naye = () => S.orders.filter(o=>isKS(o) && o.status==='received' && !cancelled(o)).length;
 // Jab kaam darzi ke haath mein na ho: kis ka intezar hai (database bhi yehi rokta hai)
 function rukawat(o){
   const k = S.ks[o.id], r = k && k.rider ? 'Rider '+k.rider : 'Rider';
   if (cancelled(o)) return 'Yeh order cancel ho gaya hai. Is par kaam na karein.';
+  if (o.status==='ready' && !byRider(o) && ksOnline(o) && k.bill_left>0) return `Gahak ki baqi payment (${rs(k.bill_left)}) abhi KapraSilai ko nahi mili. Confirm hone par hi suit dein. Aap khud paise na lein.`;
   if (o.status==='delivered' || !byRider(o)) return '';
   if (k && ['new','confirmed'].includes(k.status)) return `Kapra abhi gahak ke paas hai. ${r} kapra le kar aayega, phir aap ka kaam khulega.`;
   if (k && k.status==='pickup') return `${r} kapra le kar aa raha hai. Kapra milne par rider se kahein ke apni app mein "Darzi ko de diya" dabaye.`;
@@ -427,7 +429,7 @@ function orderCard(o){
     </div>
     <div class="safar" aria-hidden="true">${STATUSES.map((s,i)=>`<i class="${i<=at?'ho':''}"></i>`).join('')}</div>
     <div class="row small num" style="margin-top:8px">
-      ${ks ? `<span class="grow">Kapra Silai ka order</span><b>${byRider(o) ? 'Aap ko milenge' : 'Gahak se lein'} ${rs(o.price)}</b>`
+      ${ks ? `<span class="grow">Kapra Silai ka order</span><b>${byRider(o) || ksOnline(o) ? 'Aap ko milenge' : 'Gahak se lein'} ${rs(o.price)}</b>`
         : `<span class="grow">Kul ${rs(o.price)} · Advance ${rs(o.advance)}</span><b class="${due(o)?'late':''}">Baqaya ${rs(due(o))}</b>`}
     </div>
     ${wait ? `<div class="banner ${off ? 'bad' : 'warn'}">${esc(wait)}</div>` : ''}
@@ -564,7 +566,7 @@ function orderDetail(id){
       <div>${esc(o.item)} × ${o.qty}</div>
       <div class="muted small">Delivery: ${fmtDate(o.due_date)} · Likha: ${fmtDate((o.created_at||'').slice(0,10))}</div>
       ${o.notes?`<div style="margin-top:6px">${esc(o.notes)}</div>`:''}
-      <div class="row num" style="margin-top:8px">${isKS(o) ? `<span class="grow">${byRider(o) ? 'Aap ko milenge' : 'Gahak se lein'}</span><b>${rs(o.price)}</b>` : `<span class="grow">Kul ${rs(o.price)} · Advance ${rs(o.advance)}</span><b class="${due(o)?'late':''}">Baqaya ${rs(due(o))}</b>`}</div>
+      <div class="row num" style="margin-top:8px">${isKS(o) ? `<span class="grow">${byRider(o) || ksOnline(o) ? 'Aap ko milenge' : 'Gahak se lein'}</span><b>${rs(o.price)}</b>` : `<span class="grow">Kul ${rs(o.price)} · Advance ${rs(o.advance)}</span><b class="${due(o)?'late':''}">Baqaya ${rs(due(o))}</b>`}</div>
     </div>
     ${naapBlock(c)}
     ${isKS(o) && rukawat(o) ? `<div class="banner ${cancelled(o) ? 'bad' : 'warn'}">${esc(rukawat(o))}</div>` : ''}
@@ -628,7 +630,7 @@ function customerDetail(id){
       ${c.phone?`<a class="btn wa" style="text-decoration:none" href="https://wa.me/${waNum(c.phone)}" target="_blank" rel="noopener">WhatsApp</a>`:''}
     </div>
     <h3 class="sec">Orders (${os.length})</h3>
-    ${os.map(o=>`<div class="card row" data-open="${o.id}" style="cursor:pointer"><div class="grow">#${o.order_no} · ${esc(o.item)} × ${o.qty}<div class="muted small">${fmtDate(o.due_date)} · ${isKS(o) ? (byRider(o)?'Aap ko milenge ':'Gahak se lein ')+rs(o.price) : 'Baqaya '+rs(due(o))}</div></div><span class="pill s-${o.status}">${stTitle(o.status)}</span></div>`).join('') || '<div class="muted">Koi order nahi</div>'}
+    ${os.map(o=>`<div class="card row" data-open="${o.id}" style="cursor:pointer"><div class="grow">#${o.order_no} · ${esc(o.item)} × ${o.qty}<div class="muted small">${fmtDate(o.due_date)} · ${isKS(o) ? (byRider(o)||ksOnline(o)?'Aap ko milenge ':'Gahak se lein ')+rs(o.price) : 'Baqaya '+rs(due(o))}</div></div><span class="pill s-${o.status}">${stTitle(o.status)}</span></div>`).join('') || '<div class="muted">Koi order nahi</div>'}
     ${os.some(isKS) ? '' : '<div class="actions"><button class="btn danger" id="cd">Gahak delete</button></div>'}`);
   $('#cn').onclick = ()=>orderForm(null, id);
   $('#ce').onclick = ()=>customerForm(c);
@@ -714,7 +716,7 @@ async function loadMoney(table, id){
     if (x.overdue > 0) head = `<div class="banner bad">Naye kaam band hain. Pehle ${rs(x.overdue)} KapraSilai ko bhejein.</div>`;
     else if (x.blocked) head = `<div class="banner warn">Aap ke paas cash zyada ho gaya. Naye delivery kaam ke liye pehle cash jama karwayein.</div>`;
     if (x.balance > 0) head += `<div class="row"><span class="grow">Aap ne KapraSilai ko dene hain</span><b class="num">${rs(x.balance)}</b></div><div class="muted small">Apni kamai rakh kar baqi aaj hi bhejein, zyada se zyada kal 12 baje tak.</div>`;
-    else if (x.balance < 0) head += `<div class="row"><span class="grow">KapraSilai aap ko dega</span><b class="num">${rs(-x.balance)}</b></div><div class="muted small">Hafte (Saturday) ko milenge.</div>`;
+    else if (x.balance < 0) head += `<div class="row"><span class="grow">KapraSilai aap ko dega</span><b class="num">${rs(-x.balance)}</b></div><div class="muted small">Kaam ke agle din raat 9 baje tak aap ke account mein.</div>`;
     else head += `<div class="row"><span class="grow">Hisaab barabar hai</span><b class="num">Rs 0</b></div>`;
   } else {
     if (x.balance < 0) head = `<div class="row"><span class="grow">KapraSilai ne aap ko dene hain</span><b class="num">${rs(-x.balance)}</b></div>
