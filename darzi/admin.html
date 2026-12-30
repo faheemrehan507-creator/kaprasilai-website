@@ -45,7 +45,7 @@ if (!CFG.SUPABASE_URL || !window.supabase){ document.getElementById('app').inner
 const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const emailOf = p => 'p' + normPhone(p) + '@darzi.kaprasilai.pk';
 
-const A = { shops:[], bookings:[], riders:[], view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
+const A = { shops:[], bookings:[], riders:[], money:[], moneyErr:null, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
 
 async function boot(){
   const { data } = await sb.auth.getSession();
@@ -59,6 +59,8 @@ async function boot(){
   const [rb, rr] = await Promise.all([sb.rpc('admin_bookings'), sb.rpc('admin_riders')]);
   A.err03 = rb.error ? rb.error.message : (rr.error ? rr.error.message : null);
   A.bookings = rb.data || []; A.riders = rr.data || [];
+  const rm = await sb.rpc('admin_money');
+  A.money = rm.data || []; A.moneyErr = rm.error ? rm.error.message : null;
   render();
 }
 
@@ -104,6 +106,7 @@ function render(){
       <button class="chip ${A.view==='bookings'?'on':''}" data-v="bookings">Bookings${nb?' ('+nb+' nayi)':''}</button>
       <button class="chip ${A.view==='shops'?'on':''}" data-v="shops">Darzi</button>
       <button class="chip ${A.view==='riders'?'on':''}" data-v="riders">Riders${pr?' ('+pr+' pending)':''}</button>
+      <button class="chip ${A.view==='money'?'on':''}" data-v="money">Paisa${A.money.filter(m=>m.action!=='none').length?' ('+A.money.filter(m=>m.action!=='none').length+')':''}</button>
     </div>
     <div id="body"></div>
     <button class="btn ghost block" id="lo" style="margin-top:20px">Logout</button>
@@ -111,6 +114,7 @@ function render(){
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ A.view=b.dataset.v; A.q=''; render(); });
   $('#rf').onclick = boot;
   $('#lo').onclick = async()=>{ await sb.auth.signOut(); renderLogin(); };
+  if (A.view==='money') return renderMoney();
   if (A.err03 && A.view!=='shops') { $('#body').innerHTML = `<div class="banner warn">Bookings / Riders ke liye Supabase mein <b>fix-03-bookings-riders.sql</b> chalayein. (${esc(A.err03)})</div>`; return; }
   ({shops:renderShops, bookings:renderBookings, riders:renderRiders})[A.view]();
 }
@@ -161,7 +165,7 @@ function renderBookings(){
   const all = A.bookings;
   const open = all.filter(b=>!['delivered','cancelled'].includes(b.status));
   const done = all.filter(b=>b.status==='delivered');
-  const earn = done.reduce((a,b)=>a+(b.platform_fee||0)+(b.delivery_fee||0),0);
+  const earn = done.reduce((a,b)=>a+(b.platform_fee||0),0);
   let list = A.bfilter==='new' ? all.filter(b=>b.status==='new') : A.bfilter==='open' ? open : A.bfilter==='ready' ? all.filter(b=>b.status==='ready') : A.bfilter==='done' ? done : all;
   const q = A.q.toLowerCase();
   if (q) list = list.filter(b=>[b.code,b.cust_name,b.cust_phone,b.area,b.shop_name].join(' ').toLowerCase().includes(q));
@@ -170,7 +174,7 @@ function renderBookings(){
       <div class="stat"><b class="num">${all.filter(b=>b.status==='new').length}</b><span>Nayi (call karni)</span></div>
       <div class="stat"><b class="num">${open.length}</b><span>Chal rahi</span></div>
       <div class="stat"><b class="num">${done.length}</b><span>Delivered</span></div>
-      <div class="stat"><b class="num" style="font-size:17px">${rs(earn)}</b><span>KapraSilai kamai (fee + delivery)</span></div>
+      <div class="stat"><b class="num" style="font-size:17px">${rs(earn)}</b><span>KapraSilai kamai (15% commission)</span></div>
     </div>
     <div class="row small"><span class="grow muted">Gahak ka order page:</span><a class="link" href="/order/" target="_blank">kaprasilai.pk/order</a></div>
     ${searchBox('Code, gahak, phone, ilaqa, darzi')}
@@ -210,6 +214,7 @@ function bCard(b){
       ${!['delivered','cancelled'].includes(b.status)?`<button class="btn sm" data-bact="assign" data-id="${b.id}">Darzi / Rider / Qeemat</button>`:''}
       <button class="btn sm wa" data-bact="wa" data-id="${b.id}">Gahak ko message</button>
       ${!['delivered','cancelled'].includes(b.status)?`<button class="btn sm ghost" data-bact="status" data-id="${b.id}">Status</button>`:''}
+      ${b.status==='delivered' && b.shop_id?`<button class="btn sm ghost" data-bact="hold" data-id="${b.id}">${b.payout_hold?'Darzi ki payment chhorein':'Darzi ki payment rokein'}</button>`:''}
     </div>
   </div>`;
 }
@@ -224,6 +229,46 @@ function bAct(a, b){
   if (a==='assign') return assignSheet(b);
   if (a==='wa') return bMsgSheet(b);
   if (a==='status') return statusSheet(b);
+  if (a==='hold') return (async()=>{ const r = await sb.rpc('admin_hold_payout', {p_booking:b.id, p_hold:!b.payout_hold}); if (r.error) return toast(r.error.message); toast(b.payout_hold?'Payment chhor di':'Payment rok di'); boot(); })();
+}
+
+/* ---------- MONEY ---------- */
+function renderMoney(){
+  if (A.moneyErr){ $('#body').innerHTML = `<div class="banner warn">Paisa ke liye Supabase mein <b>02_money.sql</b> chalayein. (${esc(A.moneyErr)})</div>`; return; }
+  const pay = A.money.filter(m=>m.action==='pay'), col = A.money.filter(m=>m.action==='collect');
+  const sum = l => l.reduce((a,m)=>a+(m.amount||0),0);
+  const row = m => `<div class="card">
+    <div class="row"><div class="grow"><div class="title">${esc(m.name||'')} <span class="muted small">${m.party==='shop'?'Darzi':'Rider'}</span></div>
+      <div class="muted small">${m.phone?`<a class="link" href="tel:${esc(m.phone)}">${esc(m.phone)}</a>`:''}</div></div>
+      <b class="num">${rs(m.amount)}</b></div>
+    <div class="kv">
+      <span>Account</span><span>${m.payout_number?esc((m.payout_type||'')+' '+m.payout_number+' · '+(m.payout_name||'')):'<span class="late">Abhi nahi diya</span>'}</span>
+      ${m.held?`<span>Roki hui</span><span class="num late">${rs(m.held)}</span>`:''}
+    </div>
+    <div class="actions"><button class="btn sm" data-mact="${m.action==='pay'?'payout':'deposit'}" data-id="${m.id}" data-party="${m.party}" data-amt="${m.amount}">${m.action==='pay'?'Paise bhej diye':'Paise mil gaye'}</button></div>
+  </div>`;
+  $('#body').innerHTML = `
+    <div class="stats"><div class="stat"><b class="num">${rs(sum(pay))}</b><span>Aaj dene hain</span></div>
+      <div class="stat"><b class="num">${rs(sum(col))}</b><span>Lene hain</span></div></div>
+    <p class="muted small">Darzi: delivery ke agle din raat 9 baje tak. Rider: cash agle din 12 baje tak, warna naye kaam band. Rider ko hamara qarz Hafte ko.</p>
+    <h3>Dene hain</h3>${pay.length?pay.map(row).join(''):'<div class="empty">Kuch nahi.</div>'}
+    <h3>Lene hain</h3>${col.length?col.map(row).join(''):'<div class="empty">Kuch nahi.</div>'}`;
+  document.querySelectorAll('[data-mact]').forEach(b=>b.onclick=()=>moneySheet(b.dataset));
+}
+
+function moneySheet(d){
+  const isPay = d.mact==='payout';
+  sheet(`<h3>${isPay?'Kitne paise bheje?':'Kitne paise mile?'}</h3>
+    <label for="m_a">Raqam (Rs)</label><input id="m_a" inputmode="numeric" value="${esc(d.amt)}">
+    <label for="m_n">Note (JazzCash / Easypaisa / Raast ID)</label><input id="m_n" maxlength="120">
+    <button class="btn block" style="margin-top:14px" id="m_s">Save</button>`);
+  $('#m_s').onclick = async()=>{
+    const amt = parseInt($('#m_a').value,10);
+    if (!(amt>0)) return toast('Raqam likhein');
+    const r = await sb.rpc('admin_money_add', {p_party:d.party, p_id:d.id, p_kind:d.mact, p_amount:amt, p_note:$('#m_n').value.trim()||null});
+    if (r.error) return toast(r.error.message);
+    toast('Save ho gaya'); closeSheet(); boot();
+  };
 }
 
 function assignSheet(b){

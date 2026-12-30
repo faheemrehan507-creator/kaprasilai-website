@@ -654,6 +654,7 @@ function renderMore(){
       <div class="stat"><b class="num" style="font-size:19px">${rs(monthOrders.reduce((a,o)=>a+(o.price||0),0))}</b><span>Kul kaam</span></div>
       <div class="stat"><b class="num">${delivered.length}</b><span>Ab tak diye</span></div>
     </div>
+    ${LIVE?'<h3 class="sec">KapraSilai hisaab</h3><div class="card" id="ksmoney"><div class="muted small">Load ho raha hai…</div></div>':''}
     <h3 class="sec">Dukaan</h3>
     <div class="card">
       <div class="row"><div class="grow title">${esc(s.shop_name||'')}</div><span class="pill ${s.status==='approved'?'s-ready':'s-stitching'}">${s.status==='approved'?'Verified':'Verify ho rahi'}</span></div>
@@ -669,7 +670,52 @@ function renderMore(){
   $('#pedit').onclick = ()=>renderProfile('edit');
   $('#lo').onclick = async()=>{ if(!await KSApps.ask({ title:'Logout karein?', text:'Dobara aane ke liye number aur PIN chahiye hoga.', yes:'Logout' })) return; await api.signOut(); S.tab='orders'; boot(); };
   $('#exp').onclick = exportCSV;
+  if (LIVE) loadMoney('shops', s.id);
 }
+
+/* ---------- KapraSilai hisaab (paise) ---------- */
+async function loadMoney(table, id){
+  const box = $('#ksmoney'); if (!box) return;
+  const [m, l, a] = await Promise.all([
+    sb.rpc('my_money'),
+    sb.from('money_ledger').select('kind,amount,note,created_at').order('created_at',{ascending:false}).limit(6),
+    sb.from(table).select('payout_type,payout_number,payout_name').maybeSingle()
+  ]);
+  if (m.error || !m.data || !m.data[0]){ box.remove(); return; }
+  const x = m.data[0], acc = a.data || {}, isRider = x.role==='rider';
+  let head = '';
+  if (isRider){
+    if (x.overdue > 0) head = `<div class="banner bad">Naye kaam band hain. Pehle ${rs(x.overdue)} KapraSilai ko bhejein.</div>`;
+    else if (x.blocked) head = `<div class="banner warn">Aap ke paas cash zyada ho gaya. Naye delivery kaam ke liye pehle cash jama karwayein.</div>`;
+    if (x.balance > 0) head += `<div class="row"><span class="grow">Aap ne KapraSilai ko dene hain</span><b class="num">${rs(x.balance)}</b></div><div class="muted small">Apni kamai rakh kar baqi aaj hi bhejein, zyada se zyada kal 12 baje tak.</div>`;
+    else if (x.balance < 0) head += `<div class="row"><span class="grow">KapraSilai aap ko dega</span><b class="num">${rs(-x.balance)}</b></div><div class="muted small">Hafte (Saturday) ko milenge.</div>`;
+    else head += `<div class="row"><span class="grow">Hisaab barabar hai</span><b class="num">Rs 0</b></div>`;
+  } else {
+    if (x.balance < 0) head = `<div class="row"><span class="grow">KapraSilai ne aap ko dene hain</span><b class="num">${rs(-x.balance)}</b></div>
+      ${x.due_now>0?`<div class="row"><span class="grow">Aaj raat 9 baje tak milenge</span><b class="num">${rs(x.due_now)}</b></div>`:'<div class="muted small">Delivery ke agle din raat 9 baje tak milte hain.</div>'}`;
+    else if (x.balance > 0) head = `<div class="row"><span class="grow">Aap ne KapraSilai ko dene hain (commission)</span><b class="num">${rs(x.balance)}</b></div><div class="muted small">Agli payment se kat jayega.</div>`;
+    else head = `<div class="row"><span class="grow">Hisaab barabar hai</span><b class="num">Rs 0</b></div>`;
+    if (x.held > 0) head += `<div class="banner warn">${rs(x.held)} roke hue hain (gahak ki shikayat). Ghalti theek karne ke baad milenge.</div>`;
+  }
+  const KIND = {rider_cash:'Cash liya', rider_earn:'Kamai', rider_deposit:'Jama karwaye', rider_payout:'Aap ko diye', shop_earn:'Silai', shop_fee:'Commission', shop_payout:'Aap ko diye', shop_deposit:'Jama karwaye'};
+  const rows = (l.data||[]).map(r=>`<div class="row small"><span class="grow">${esc(KIND[r.kind]||r.kind)} · ${esc(r.note||'')}</span><span class="num">${r.amount<0?'+':'−'}${rs(Math.abs(r.amount))}</span></div>`).join('');
+  box.innerHTML = `${head}
+    ${rows?`<div style="margin-top:8px">${rows}</div>`:''}
+    <details style="margin-top:10px"${acc.payout_number?'':' open'}><summary class="small"><b>Paise kis account mein lein</b>${acc.payout_number?' · '+esc(acc.payout_type||'')+' '+esc(acc.payout_number):' · abhi nahi diya'}</summary>
+      <label for="pa_t">Account</label><select id="pa_t">${['JazzCash','Easypaisa','Bank (Raast)'].map(t=>`<option ${acc.payout_type===t?'selected':''}>${t}</option>`).join('')}</select>
+      <label for="pa_n">Account / mobile number</label><input id="pa_n" inputmode="tel" maxlength="34" value="${esc(acc.payout_number||'')}">
+      <label for="pa_m">Account wale ka naam</label><input id="pa_m" maxlength="60" value="${esc(acc.payout_name||'')}">
+      <button class="btn block" style="margin-top:10px" id="pa_s">Account save karein</button>
+    </details>`;
+  $('#pa_s').onclick = async()=>{
+    const row = { payout_type:$('#pa_t').value, payout_number:$('#pa_n').value.trim(), payout_name:$('#pa_m').value.trim() };
+    if (row.payout_number.length < 6 || row.payout_name.length < 2) return toast('Number aur naam likhein');
+    const r = await sb.from(table).update(row).eq('id', id);
+    if (r.error) return toast(r.error.message);
+    toast('Account save ho gaya'); loadMoney(table, id);
+  };
+}
+
 
 function exportCSV(){
   const q = v => '"' + String(v ?? '').replace(/"/g,'""') + '"';
