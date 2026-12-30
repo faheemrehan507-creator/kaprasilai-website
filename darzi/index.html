@@ -134,7 +134,7 @@ const api = {
   async saveShop(row, isNew){
     if (!LIVE){
       const s=demoState();
-      if (isNew) s.shop = { id:'demo', phone:s.phone, city:'Layyah', paid_until:addDays(today(),30), monthly_fee:1000, status:'pending', created_at:new Date().toISOString(), ...row };
+      if (isNew) s.shop = { id:'demo', phone:s.phone, city:'Multan', paid_until:addDays(today(),30), monthly_fee:1000, status:'pending', created_at:new Date().toISOString(), ...row };
       else Object.assign(s.shop, row);
       demo.save(s); return s.shop;
     }
@@ -234,7 +234,7 @@ async function renderProfile(mode, err){
       ${cnicLocked ? '<div class="muted small">Approve ho chuka — CNIC badalne ke liye admin se raabta karein.</div>' : ''}
       <label for="p_addr">Dukaan ka pata *</label><textarea id="p_addr" required rows="2" maxlength="200" placeholder="Bazaar, gali, mohalla">${esc(s.address||'')}</textarea>
       <div class="grid2">
-        <div><label for="p_city">Shehar *</label><input id="p_city" required maxlength="40" value="${esc(s.city||'Layyah')}"></div>
+        <div><label for="p_city">Shehar *</label><input id="p_city" required maxlength="40" value="${esc(s.city||'Multan')}"></div>
         <div><label for="p_alt">Doosra number</label><input id="p_alt" inputmode="tel" placeholder="03XXXXXXXXX" value="${esc(s.alt_phone||'')}"></div>
       </div>
       <div class="grid2">

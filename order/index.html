@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Silai Order — KapraSilai.pk (Layyah)</title>
-<meta name="description" content="Ghar baithe silai: rider kapra le jayega, Layyah ke verified darzi silenge, ghar wapas pahunchayenge.">
+<title>Silai Order — KapraSilai.pk (Multan)</title>
+<meta name="description" content="Ghar baithe silai: rider kapra le jayega, Multan ke verified darzi silenge, ghar wapas pahunchayenge.">
 <meta name="theme-color" content="#065f46">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -33,7 +33,7 @@
 <body>
 <div class="hero">
   <div class="wrap" style="padding-bottom:0">
-    <div class="small" style="opacity:.8">KapraSilai.pk · Layyah</div>
+    <div class="small" style="opacity:.8">KapraSilai.pk · Multan</div>
     <h1>Ghar baithe silai karwayein</h1>
     <p>Rider aap ka kapra le jayega, verified darzi silega, aur ghar wapas de jayega.</p>
     <div class="steps"><div><b>📦</b>Rider kapra le jaye</div><div><b>🧵</b>Darzi sile</div><div><b>🏠</b>Ghar delivery</div></div>
@@ -118,7 +118,7 @@ function render(err, keep){
       <div><label for="b_phone">Mobile (WhatsApp)</label><input id="b_phone" required inputmode="tel" placeholder="03001234567" value="${esc(v.phone||'')}"></div>
     </div>
     <label for="b_addr">Ghar ka poora pata</label><textarea id="b_addr" required rows="2" maxlength="300" placeholder="Makaan #, gali, mohalla, nishani">${esc(v.addr||'')}</textarea>
-    <label for="b_area">Ilaqa</label><input id="b_area" maxlength="60" placeholder="Misaal: Model Town, Layyah" value="${esc(v.area||'')}">
+    <label for="b_area">Ilaqa</label><input id="b_area" maxlength="60" placeholder="Misaal: Model Town, Multan" value="${esc(v.area||'')}">
     <label class="opt" style="margin-top:12px"><input type="checkbox" id="b_pick" ${v.pick===false?'':'checked'}><span><b>Rider pick & drop</b> — ${rs(FEE)}<br><span class="muted small">Na chunein to kapra khud darzi tak pohanchana hoga</span></span></label>
 
     <div class="card" style="margin-top:14px">
@@ -129,7 +129,7 @@ function render(err, keep){
     </div>
     ${err ? `<div class="banner bad">${esc(err)}</div>` : ''}
     <button class="btn block" style="margin-top:14px;font-size:17px">Order dein</button>
-    <p class="muted small center">Abhi sirf Layyah shehar mein.</p>
+    <p class="muted small center">Abhi sirf Multan shehar mein.</p>
   </form>`);
   const calc = () => {
     const q = Math.max(1, parseInt($('#b_qty').value||'1',10)); const p = (PRICES[$('#b_item').value]||0)*q; const f = $('#b_pick').checked ? FEE : 0;

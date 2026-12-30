@@ -36,7 +36,7 @@ const digits = s => String(s||'').replace(/\D/g,'');
 const normPhone = p => { let d=digits(p); if(d.startsWith('92')&&d.length===12) d='0'+d.slice(2); if(d.length===10&&d.startsWith('3')) d='0'+d; return d; };
 const waNum = p => { const d=normPhone(p); return d.startsWith('0') ? '92'+d.slice(1) : d; };
 const fmtCnic = v => { const d=digits(v).slice(0,13); return d.length>12 ? d.slice(0,5)+'-'+d.slice(5,12)+'-'+d.slice(12) : d.length>5 ? d.slice(0,5)+'-'+d.slice(5) : d; };
-const maps = a => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a + ', Layyah');
+const maps = a => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a + ', Multan');
 let toastT; function toast(m){ let t=$('#toast'); if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t);} t.textContent=m; t.classList.remove('hidden'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.add('hidden'),2800); }
 const adminWA = t => CFG.ADMIN_WHATSAPP ? `https://wa.me/${CFG.ADMIN_WHATSAPP}?text=${encodeURIComponent(t)}` : '#';
 if (!CFG.SUPABASE_URL || !window.supabase){ document.getElementById('app').innerHTML='<div class="auth"><div class="banner bad">Internet / config ka masla.</div></div>'; throw new Error('cfg'); }
@@ -87,8 +87,8 @@ async function renderRegister(err){
       <label for="r_n">Poora naam (CNIC wala)</label><input id="r_n" required maxlength="60">
       <label for="r_c">CNIC number</label><input id="r_c" required inputmode="numeric" maxlength="15" placeholder="12345-1234567-1">
       <div class="grid2">
-        <div><label for="r_b">Bike number</label><input id="r_b" maxlength="20" placeholder="LYH-1234"></div>
-        <div><label for="r_a">Ilaqa</label><input id="r_a" maxlength="60" value="Layyah"></div>
+        <div><label for="r_b">Bike number</label><input id="r_b" maxlength="20" placeholder="MN-1234"></div>
+        <div><label for="r_a">Ilaqa</label><input id="r_a" maxlength="60" value="Multan"></div>
       </div>
       <label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink);margin-top:12px"><input type="checkbox" required style="width:22px;min-height:22px"><span class="small">Maloomat sahi hai. KapraSilai verification ke liye raabta kar sakta hai.</span></label>
       ${err?`<div class="banner bad">${esc(err)}</div>`:''}
