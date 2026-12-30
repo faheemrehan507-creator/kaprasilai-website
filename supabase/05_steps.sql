@@ -3,6 +3,7 @@
 -- No order, tailor, rider or money entry is deleted or changed by running this.
 -- If 01 is ever run again, run this file again after it (01 has older copies of ks_guard_order, ks_booking_trigger
 -- and ks_run_automation). The same for 03 (rider_step).
+-- After running this file again, always run 06_payments.sql too.
 --
 -- With rider:    confirmed -> pickup (rider) -> at_tailor (rider) -> stitching (tailor) -> ready (tailor)
 --                -> out_for_delivery (rider) -> delivered (rider, with the cash)
@@ -68,6 +69,7 @@ begin
 end $$;
 
 -- 4. For the tailor app: where each KapraSilai order stands (no customer phone or address)
+drop function if exists public.my_ks_orders();   -- 06 adds columns to it
 create or replace function public.my_ks_orders()
 returns table(order_id uuid, pickup boolean, status text, rider text)
 language sql stable security definer set search_path to 'public'

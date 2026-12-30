@@ -144,8 +144,9 @@ let shown = null;   // null: kaam abhi load nahi hue
 function drawJobs(jobs){
   shown = jobs;
   const now = jobs.filter(j=>j.job!=='wait'), wait = jobs.filter(j=>j.job==='wait');
+  const cash = now.reduce((a,j)=>a+(j.job==='drop'?+j.collect||0:0),0);   // sirf purane cash wale orders
   $('#main').innerHTML = `
-    <div class="stats"><div class="stat"><b>${now.filter(j=>j.job==='pickup').length}</b><span>Pick-up</span></div><div class="stat"><b>${now.filter(j=>j.job==='drop').length}</b><span>Delivery</span></div><div class="stat"><b class="num" style="font-size:19px">${rs(now.reduce((a,j)=>a+(j.job==='drop'?+j.collect||0:0),0))}</b><span>Cash lena hai</span></div></div>
+    <div class="stats"><div class="stat"><b>${now.filter(j=>j.job==='pickup').length}</b><span>Pick-up</span></div><div class="stat"><b>${now.filter(j=>j.job==='drop').length}</b><span>Delivery</span></div>${cash ? `<div class="stat"><b class="num" style="font-size:19px">${rs(cash)}</b><span>Cash lena hai</span></div>` : `<div class="stat"><b>${wait.length}</b><span>Silai par</span></div>`}</div>
     <div class="card" id="ksmoney"></div>
     <h3 class="sec">Abhi karne wale kaam (${now.length})</h3>
     ${now.length ? now.map(card).join('') : '<div class="empty"><img class="logo" src="icon.svg" alt="" style="margin:0 auto 12px">Abhi koi kaam nahi. App khuli rakhein, naya kaam aate hi ghanti bajegi.</div>'}
@@ -172,7 +173,7 @@ async function loadMoney(table, id){
     if (x.overdue > 0) head = `<div class="banner bad">Naye kaam band hain. Pehle ${rs(x.overdue)} KapraSilai ko bhejein.</div>`;
     else if (x.blocked) head = `<div class="banner warn">Aap ke paas cash zyada ho gaya. Naye delivery kaam ke liye pehle cash jama karwayein.</div>`;
     if (x.balance > 0) head += `<div class="row"><span class="grow">Aap ne KapraSilai ko dene hain</span><b class="num">${rs(x.balance)}</b></div><div class="muted small">Apni kamai rakh kar baqi aaj hi bhejein, zyada se zyada kal 12 baje tak.</div>`;
-    else if (x.balance < 0) head += `<div class="row"><span class="grow">KapraSilai aap ko dega</span><b class="num">${rs(-x.balance)}</b></div><div class="muted small">Hafte (Saturday) ko milenge.</div>`;
+    else if (x.balance < 0) head += `<div class="row"><span class="grow">KapraSilai aap ko dega</span><b class="num">${rs(-x.balance)}</b></div><div class="muted small">Kaam ke agle din raat 9 baje tak aap ke account mein.</div>`;
     else head += `<div class="row"><span class="grow">Hisaab barabar hai</span><b class="num">Rs 0</b></div>`;
   } else {
     if (x.balance < 0) head = `<div class="row"><span class="grow">KapraSilai ne aap ko dene hain</span><b class="num">${rs(-x.balance)}</b></div>
@@ -220,14 +221,19 @@ function card(j){
     ${j.job==='pickup' && j.naap_mode==='sample' ? '<div class="banner warn">Gahak se sample (purana) suit bhi lein</div>' : ''}
     ${j.job==='wait' ? '' : toCust ? custBlock + shopBlock : shopBlock + custBlock}
     ${j.notes?`<div class="muted small" style="margin-top:12px">${esc(j.notes)}</div>`:''}
-    ${j.job==='drop' ? `<div class="paisa"><span>Gahak se lena hai</span><b class="num">${rs(j.collect)}</b></div>` : ''}
-    ${st && j.job!=='wait' ? `<button class="btn block big zari" style="margin-top:16px" data-step="${st[0]}" data-id="${j.id}">${IC('check')}${st[1]}</button>` : ''}
+    ${j.job!=='drop' ? '' : !online(j) ? `<div class="paisa"><span>Gahak se lena hai</span><b class="num">${rs(j.collect)}</b></div>`
+      : j.bill_left>0 ? `<div class="banner warn"><b>Baqi payment: ${rs(j.bill_left)}, abhi nahi mili.</b><br>${j.status==='out_for_delivery' ? 'Gahak apne phone se online bhejega. KapraSilai confirm karega to neeche button khul jayega. Us se pehle suit na dein. Cash na lein.' : 'Gahak online bhejega. Aap cash na lein.'}</div>`
+      : `<div class="banner ok"><b>Payment poori mil gayi.</b> Gahak se kuch nahi lena.</div>`}
+    ${locked(j) ? `<button class="btn block big" style="margin-top:16px" disabled>${IC('clock')}Payment ka intezar</button>
+      <a class="btn wa block" style="margin-top:10px" target="_blank" rel="noopener" href="${adminWA('Rider '+me.name+': '+j.code+' ka suit gahak ke paas le aaya hoon. Baqi payment '+rs(j.bill_left)+' check kar ke confirm kar dein.')}">KapraSilai ko batayein</a>` : ''}
+    ${st && j.job!=='wait' && !locked(j) ? `<button class="btn block big zari" style="margin-top:16px" data-step="${st[0]}" data-id="${j.id}">${IC('check')}${st[1]}</button>` : ''}
     </div></div>`;
 }
 
+const online = j => j.pay_mode==='online', locked = j => online(j) && j.status==='out_for_delivery' && j.bill_left>0;
 async function doStep(j, step){
   let cash = 0;
-  if (step==='delivered'){
+  if (step==='delivered' && !online(j)){
     const v = await KSApps.ask({ title:'Gahak se kitne paise liye?', text:`Lene thay ${rs(j.collect)}.\nKam likhenge to baqi raqam aap ke hisaab mein rahegi.`, input:String(j.collect), yes:'Suit de diya', no:'Wapas' });
     if (v===null) return; cash = Math.max(0, parseInt(digits(v)||'0',10));
   } else if (!await KSApps.ask({ title:STEP[j.status][1] + '?', text:`${j.code}, ${j.item} × ${j.qty}`, yes:'Haan', no:'Abhi nahi' })) return;
@@ -250,8 +256,10 @@ KSApps.live(async ()=>{
   if (JSON.stringify(jobs) === JSON.stringify(shown) || !$('#main') || $('#ksAsk')) return true;
   if (!shown) { drawJobs(jobs); return true; }
   const old = new Set(shown.filter(j=>j.job!=='wait').map(key)), fresh = jobs.filter(j=>j.job!=='wait' && !old.has(key(j)));
+  const paid = jobs.filter(j=>online(j) && !j.bill_left && shown.some(o=>o.id===j.id && locked(o)));
   drawJobs(jobs);
-  if (fresh.length){ KSApps.chime(); toast(fresh.length===1 ? `Naya kaam: ${fresh[0].job==='pickup'?'Pick-up':'Delivery'} ${fresh[0].code}` : fresh.length+' naye kaam aaye'); }
+  if (paid.length){ KSApps.chime(); toast(paid[0].code+': payment mil gayi, suit de dein'); }
+  else if (fresh.length){ KSApps.chime(); toast(fresh.length===1 ? `Naya kaam: ${fresh[0].job==='pickup'?'Pick-up':'Delivery'} ${fresh[0].code}` : fresh.length+' naye kaam aaye'); }
 }, 30000);
 
 boot();
