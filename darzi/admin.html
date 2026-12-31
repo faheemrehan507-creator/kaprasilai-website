@@ -48,7 +48,7 @@ if (!CFG.SUPABASE_URL || !window.supabase){ document.getElementById('app').inner
 const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const emailOf = p => 'p' + normPhone(p) + '@darzi.kaprasilai.pk';
 
-const A = { pays:null, payset:null, shops:[], bookings:[], riders:[], special:null, steps:true, money:[], moneyErr:null, auto:null, strong:true, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
+const A = { views:null, pays:null, payset:null, shops:[], bookings:[], riders:[], special:null, steps:true, money:[], moneyErr:null, auto:null, strong:true, view:'bookings', filter:'pending', bfilter:'open', q:'', mode:'login', err03:null };
 
 async function boot(){
   const { data } = await sb.auth.getSession();
@@ -58,6 +58,7 @@ async function boot(){
     if (/Sirf admin/.test(r.error.message)) return renderLogin('Yeh number admin nahi hai.', true);
     return renderLogin(r.error.message, true);
   }
+  try { localStorage.setItem('ks_mine', '1'); } catch(e){}   // admin ka phone views mein nahi gina jata
   A.shops = r.data || [];
   const [rb, rr] = await Promise.all([sb.rpc('admin_bookings'), sb.rpc('admin_riders')]);
   A.err03 = rb.error ? rb.error.message : (rr.error ? rr.error.message : null);
@@ -66,6 +67,7 @@ async function boot(){
   const ra = await sb.rpc('admin_auto_approve');
   const rs4 = await sb.rpc('admin_special');
   const [rp, rps] = await Promise.all([sb.rpc('admin_payments'), sb.rpc('admin_pay_settings')]);
+  const rv = await sb.rpc('admin_views'); A.views = rv.error ? null : rv.data;   // null = 08_views.sql abhi nahi chali
   A.pays = rp.error ? null : (rp.data || []);   // null = 06_payments.sql abhi nahi chali
   A.payset = rps.error ? null : rps.data;
   A.steps = !(await sb.rpc('my_ks_orders')).error;   // false = 05_steps.sql abhi nahi chali
@@ -159,6 +161,7 @@ function render(){
       <button class="chip ${A.view==='shops'?'on':''}" data-v="shops">Darzi${ps?' ('+ps+' pending)':''}</button>
       <button class="chip ${A.view==='riders'?'on':''}" data-v="riders">Riders${pr?' ('+pr+' pending)':''}</button>
       <button class="chip ${A.view==='money'?'on':''}" data-v="money">Paisa${A.money.filter(m=>m.action!=='none').length?' ('+A.money.filter(m=>m.action!=='none').length+')':''}</button>
+      <button class="chip ${A.view==='views'?'on':''}" data-v="views">Views${A.views?' ('+A.views.days[0].people+' aaj)':''}</button>
     </div>
     <div id="body"></div>
     <button class="btn ghost block" data-pw style="margin-top:20px">Admin password badlein</button>
@@ -168,9 +171,31 @@ function render(){
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ A.view=b.dataset.v; A.q=''; render(); });
   $('#rf').onclick = boot;
   $('#lo').onclick = async()=>{ await sb.auth.signOut(); renderLogin(); };
+  if (A.view==='views') return renderViews();
   if (A.view==='money') return renderMoney();
   if (A.err03 && A.view!=='shops') { $('#body').innerHTML = `<div class="banner warn">Bookings / Riders ke liye Supabase mein <b>fix-03-bookings-riders.sql</b> chalayein. (${esc(A.err03)})</div>`; return; }
   ({shops:renderShops, bookings:renderBookings, riders:renderRiders})[A.view]();
+}
+
+/* ---------- VIEWS ---------- */
+const VN = { home:'Home page', order:'Order page', darzi:'Darzi page', rider:'Rider page', direct:'Seedha / WhatsApp', google:'Google', 'google-ad':'Google ad', facebook:'Facebook', instagram:'Instagram', whatsapp:'WhatsApp link', youtube:'YouTube', tiktok:'TikTok', bing:'Bing', other:'Doosri website', '??':'Pata nahi' };
+function renderViews(){
+  const v = A.views;
+  if (!v) { $('#body').innerHTML = '<div class="banner warn">Views ke liye Supabase mein <b>08_views.sql</b> chalayein.</div>'; return; }
+  const t = v.days[0], y = v.days[1] || {people:0, views:0}, max = Math.max(1, ...v.days.map(d=>d.people));
+  let cn; try { cn = new Intl.DisplayNames(['en'], {type:'region'}); } catch(e){}
+  const land = k => { try { return k!=='??' && cn ? cn.of(k) : VN[k] || k; } catch(e){ return k; } };
+  const box = (h, rows, name) => `<div class="card"><div class="title">${h}</div><div class="kv">${rows.length ? rows.map(([k,c])=>`<span>${esc(name(k))}</span><b class="num">${c}</b>`).join('') : '<span>Abhi koi nahi</span><span></span>'}</div></div>`;
+  $('#body').innerHTML = `
+    <div class="stats four">
+      <div class="stat"><b class="num">${t.people}</b><span>Aaj ke log</span></div>
+      <div class="stat"><b class="num">${t.views}</b><span>Aaj ke views</span></div>
+      <div class="stat"><b class="num">${y.people}</b><span>Kal ke log</span></div>
+      <div class="stat"><b class="num">${v.people}</b><span>${v.days.length} din ke log</span></div>
+    </div>
+    <p class="muted small">Aap ka yeh phone / computer nahi gina jata. Doosre phone par aik dafa <b>kaprasilai.pk/?mera=1</b> kholein to woh bhi nahi gina jayega. 30 minute mein wohi safha dobara kholna aik hi view hai.</p>
+    <div class="card"><div class="title">Roz ke log</div>${v.days.map(d=>`<div class="row small" style="margin-top:7px"><span class="muted" style="width:78px">${fmtDate(d.d)}</span><span class="grow"><i style="display:block;height:12px;border-radius:4px;background:var(--brand);width:${d.people/max*100}%"></i></span><b class="num" style="min-width:86px;text-align:right">${d.people} log, ${d.views}</b></div>`).join('')}<p class="muted small" style="margin:8px 0 0">Aakhri number views ka hai.</p></div>
+    ${box('Kaun sa safha (views)', v.pages, k=>VN[k]||k)}${box('Kahan se aaye (views)', v.sources, k=>VN[k]||k)}${box('Kis mulk se (log)', v.countries, land)}`;
 }
 
 function searchBox(ph){
