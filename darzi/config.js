@@ -27,7 +27,7 @@ window.KS_CONFIG = {
   },
   // Special silai (sirf admin ke chune hue Special darzi). Database ki setting "prices" mein bhi yehi rakhein.
   // Order form mein tabhi nazar aati hai jab koi Special darzi order le sakta ho.
-  SPECIAL_FROM: { "Special Shalwar Kameez": 1800, "Special Ladies Suit": 3550 },
+  SPECIAL_FROM: { "Special Shalwar Kameez": 2500, "Special Ladies Suit": 3550 },
   SERVICE_AREAS: ["Multan Shehar"]
 };
 
