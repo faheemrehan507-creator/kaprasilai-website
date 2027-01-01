@@ -22,8 +22,8 @@ window.KS_CONFIG = {
   // Gahak booking (kaprasilai.pk/order): andaze ki qeemat (Rs) — asal qeemat admin confirm karta hai
   PICKUP_DROP_FEE: 200,   // rider kapra le jaye aur silne ke baad ghar de (dono taraf)
   PRICE_FROM: {
-    "Shalwar Kameez": 1200, "Kurta": 900, "Waistcoat": 1500, "Pant Shirt": 1500,
-    "Ladies Suit": 1200, "Bachon ka Suit": 700, "Shirwani": 6000, "Coat": 4500, "Alteration": 200
+    "Shalwar Kameez": 1800, "Kurta": 900, "Waistcoat": 1500, "Pant Shirt": 1500,
+    "Ladies Suit": 2500, "Bachon ka Suit": 1200, "Shirwani": 6000, "Coat": 4500, "Alteration": 200
   },
   // Special silai (sirf admin ke chune hue Special darzi). Database ki setting "prices" mein bhi yehi rakhein.
   // Order form mein tabhi nazar aati hai jab koi Special darzi order le sakta ho.
